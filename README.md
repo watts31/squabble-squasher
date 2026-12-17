@@ -26,5 +26,5 @@ With no accounts, the database policies let anyone holding the anon key read and
 - `index.html`, `style.css`, `app.js`: the app
 - `judges.js`: the judge cast (names, lines, placeholder drawings)
 - `config.js`: Supabase connection
-- `sw.js`, `manifest.webmanifest`, `icons/`: install as an app
+- `sw.js`, `manifest-v2.webmanifest`, `icons/`: install as an app
 - `supabase/schema.sql`: database tables, policies, realtime
