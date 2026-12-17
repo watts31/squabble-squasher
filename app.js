@@ -110,7 +110,8 @@ const SFX = (() => {
  api.isOn = () => on; api.toggle = () => { on = !on; LS.set('ss_sound', on); if (on) { ac(); S.knock(); } return on; };
  return api;
 })();
-const riv = () => rivals.find(r => r.id === curRiv) || null;
+const LAB = 'lab';
+const riv = () => curRiv === LAB ? {id: LAB, player_a: me.id, player_b: 'bot', appeals: {}, practice: true, lab: true} : (rivals.find(r => r.id === curRiv) || null);
 const otherOf = r => r ? (r.player_a === me.id ? r.player_b : r.player_a) : null;
 const partner = () => otherOf(riv());
 const nm = pid => pid === me.id ? (me.name || 'You') : (names[pid] || 'Partner');
@@ -129,7 +130,7 @@ const BOT = 'bot', PRACTICE = 'practice', BOT_NAME = 'Bailiff Bob';
 const prKey = () => 'ss_practice_' + me.id;
 const PH = 'practice-house', BOT2 = 'bot2', BOT3 = 'bot3', BOTS = [BOT, BOT2, BOT3];
 const BOT_NAMES = {[BOT]: 'Bailiff Bob', [BOT2]: 'Clerk Carla', [BOT3]: 'Juror Jim'};
-const isPractice = id => id === PRACTICE || id === PH || get(id)?.rivalry === PRACTICE || get(id)?.household === PH;
+const isPractice = id => id === PRACTICE || id === PH || id === LAB || get(id)?.rivalry === PRACTICE || get(id)?.rivalry === LAB || get(id)?.household === PH;
 function practiceHouse() { return {id: PH, name: 'Practice Court', owner: me.id, members: [me.id, BOT, BOT2, BOT3], practice: true}; }
 function practiceRiv() { return {id: PRACTICE, player_a: me.id, player_b: BOT, appeals: LS.get(prKey() + '_appeals', {}), practice: true, created_at: ''}; }
 function savePractice() { LS.set(prKey(), rows.filter(r => r.rivalry === PRACTICE || r.household === PH).slice(0, 40)); }
@@ -458,6 +459,7 @@ document.addEventListener('visibilitychange', async () => {
 
 /* ---------- main page ---------- */
 function renderRivals() {
+ renderLab();
  $('pickRival').style.display = 'none';
  $('hello').textContent = `Hi, ${me.name}!`;
  $('profBtn').textContent = (me.name[0] || '?').toUpperCase();
@@ -635,10 +637,25 @@ $('leaveHouse').onclick = async () => {
  toast(`You left ${h.name}.`); renderRivals(); go('rivals');
 };
 
+/* ---------- game lab: straight to the game, nothing saved ---------- */
+function renderLab() { $('labGrid').innerHTML = GAMES.map(([k, n]) => `<button data-lab="${k}"><i>${GAME_ICON[k]}</i><span>${esc(n)}</span></button>`).join(''); }
+$('labGrid').onclick = e => { const b = e.target.closest('[data-lab]'); if (b) startLab(b.dataset.lab); };
+function startLab(g) {
+ stopMinigames();
+ for (const k of Object.keys(localStorage)) if (k.startsWith('ss_v_lab-') || k.startsWith('ss_seen_lab-')) localStorage.removeItem(k);
+ rows = rows.filter(r => r.rivalry !== LAB);
+ curRiv = LAB; curHouse = null;
+ const d = {q: gameName(g), cat: 'court', stake: 'loser_picks', custom: '', game: g, type: 'right', no: 'LAB', author: me.id, players: [me.id, BOT],
+  counter: 0, sig: {}, mode: 'contract', editor: null, reviewer: null, phase: 'match', rounds: [{picks: {}}], matchNo: 1, lab: true};
+ const row = {id: 'lab-' + Date.now(), rivalry: LAB, data: d, status: 'match', version: 1, updated_at: new Date().toISOString()};
+ rows.unshift(row); openSquabble(row.id); botTick(row.id);
+}
+
 /* ---------- route a squabble to its screen ---------- */
 function openSquabble(id) {
  cur = id; const r = get(id); if (!r) return toHome();
  curRiv = r.rivalry; curHouse = r.household || null;
+ $('mBack').textContent = r.data.lab ? 'Back to game lab' : 'Back to squabbles';
  if (r.data.ffa) return openGroupCase(r);
  const d = r.data;
  pending = null;
@@ -653,7 +670,7 @@ function openSquabble(id) {
   return go('rejected');
  }
 }
-const toHome = () => { stopMinigames(); cur = null; pending = null; if (!riv() && house()) { renderHouse(); return go('house'); } if (!riv()) { renderRivals(); return go('rivals'); } renderHome(); go('home'); };
+const toHome = () => { stopMinigames(); cur = null; pending = null; if (curRiv === LAB) { curRiv = null; renderRivals(); go('rivals'); requestAnimationFrame(() => $('labGrid').scrollIntoView({block: 'center'})); return; } if (!riv() && house()) { renderHouse(); return go('house'); } if (!riv()) { renderRivals(); return go('rivals'); } renderHome(); go('home'); };
 ['rejHome','mBack','vHome'].forEach(i => $(i).onclick = toHome);
 
 /* ---------- draft ---------- */
@@ -1055,6 +1072,17 @@ function renderVerdict(d) {
  const st = $('stamp'); st.textContent = r.stamp; st.style.animation = 'none'; void st.offsetWidth; st.style.animation = '';
  const vj = $('vJudge').querySelector('.jimg'); if (vj) vj.classList.add('knock');
  setPinBtn(d);
+ $('labAgain').hidden = !d.lab; $('vHome').textContent = d.lab ? 'Back to game lab' : 'Back to squabbles';
+ if (d.lab) {
+  $('vTerms').textContent = r.wp === me.id ? 'You beat Bailiff Bob. Nothing on the line, just bragging rights in your head.' : 'Bailiff Bob takes this one. Good thing it didn\'t count.';
+  $('vRef').textContent = `Game lab · ${gameName(d.game)} · doesn't count`; $('vBrag').innerHTML = '';
+  ['appealBtn','bragBtn','pinBtn','viewCase','finalNote'].forEach(i => $(i).style.display = 'none');
+  $('labAgain').onclick = () => startLab(d.game);
+  $('verdictBox').classList.add('court'); $('verdictBox').querySelectorAll('.conf').forEach(x => x.remove());
+  if (!LS.get('ss_v_' + cur, false)) { LS.set('ss_v_' + cur, true); SFX.knock(.35); SFX.knock(.6); SFX.stamp(.4); if (r.wp === me.id) SFX.win(); }
+  return;
+ }
+ $('viewCase').style.display = '';
  const bg = bragFor(d, curRiv); $('vBrag').innerHTML = bg.html;
  const bb = $('bragBtn'); bb.style.display = r.wp === me.id ? '' : 'none';
  bb.onclick = async () => { try { await navigator.clipboard.writeText(bg.text); toast('Brag copied. Paste it anywhere!'); } catch { toast('Could not copy on this phone.'); } };
@@ -1604,7 +1632,7 @@ $('profBack').onclick = () => { renderRivals(); go('rivals'); };
 function renderProfile() {
  $('profAv').textContent = (me.name[0] || '?').toUpperCase(); $('profName').value = me.name;
  sb?.auth.getSession().then(({data}) => { $('profEmail').textContent = data?.session?.user?.email ? 'Signed in as ' + data.session.user.email : ''; });
- const mine = rows.filter(x => x.data.phase === 'verdict' && (x.data.players || []).includes(me.id));
+ const mine = rows.filter(x => !x.data.lab && x.data.phase === 'verdict' && (x.data.players || []).includes(me.id));
  const w = mine.filter(x => x.data.result.wp === me.id).length;
  const pinsOwed = rows.filter(x => x.data.pin && x.data.pin.status !== 'done' && x.data.phase === 'verdict' && x.data.result.wp === me.id).length;
  $('profStats').innerHTML = `<label class="l">Your record</label><div class="pstats"><div><b>${mine.length}</b><span>cases closed</span></div><div><b>${w}</b><span>wins</span></div><div><b>${mine.length ? Math.round(w * 100 / mine.length) : 0}%</b><span>win rate</span></div></div>${pinsOwed ? `<p class="note">${pinsOwed} pinned stake${pinsOwed === 1 ? ' is' : 's are'} still owed to you.</p>` : ''}`;

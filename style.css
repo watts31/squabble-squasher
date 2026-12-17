@@ -520,3 +520,9 @@ button img,button svg,.item svg{pointer-events:none}
 
 /* buttons sitting on paper documents stay paper-colored in dark mode too */
 .vcard .btn:not(.red),.paper .btn:not(.red){background:#fffaf1;color:#2a1c16;border-color:#2a1c16;box-shadow:0 5px 0 #2a1c16}
+
+/* game lab */
+.labGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.labGrid button{display:flex;align-items:center;gap:10px;min-height:58px;padding:8px 12px;text-align:left;background:var(--card);color:var(--ink);border:3px solid var(--line);border-radius:16px;box-shadow:0 4px 0 var(--line);font-weight:800;font-size:15px;line-height:1.15}
+.labGrid button i{font-style:normal;font-size:26px;flex:none}
+.labGrid button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--line)}
