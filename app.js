@@ -911,11 +911,12 @@ function showArchive(fromList) {
  $('padBox').style.display = 'none'; $('acts').className = 'acts';
  $('acts').innerHTML = '';
  $('cBack').onclick = fromList === true ? toHome : () => openSquabble(cur);
- const closed = '<div class="cf-closed">CLOSED</div>';
+ const closed = '<div class="cf-stamp shut">CLOSED</div>';
+ const shut = html => html.replace(/<div class="cf-stamp[^"]*">[^<]*<\/div>/g, '').replace('<div class="cf-sheet">', '<div class="cf-sheet">' + closed);
  const appealed = !d.ffa && d.appeal && d.caseSig;
- $('paperBody').innerHTML = docHTML(appealed ? {...d, mode: 'contract', sig: d.caseSig, counter: d.caseCounter || 0} : {...d, mode: d.ffa ? d.mode : 'contract'}).replace('<div class="cf-sheet">', '<div class="cf-sheet">' + closed);
+ $('paperBody').innerHTML = shut(docHTML(appealed ? {...d, mode: 'contract', sig: d.caseSig, counter: d.caseCounter || 0} : {...d, mode: d.ffa ? d.mode : 'contract'}));
  $('paper2').hidden = !appealed;
- if (appealed) $('paperBody2').innerHTML = docHTML({...d, mode: 'appeal'}).replace('<div class="cf-sheet">', '<div class="cf-sheet">' + closed);
+ if (appealed) $('paperBody2').innerHTML = shut(docHTML({...d, mode: 'appeal'}));
  const r = d.result, sc = score(d), l = d.ffa ? r.lp : d.players.find(p => p !== r.wp);
  $('archNote').hidden = false; showReportLink();
  $('archNote').innerHTML = `<b>Verdict: ${esc(nm(r.wp))} won${d.ffa ? '' : ` ${sc[r.wp]}–${sc[l]}`}</b>${esc(r.terms)}<br><small>${esc(r.ref)} · closed ${esc(whenStr(row.updated_at))}</small>`;
@@ -1349,11 +1350,22 @@ $('houseCreate').onclick = async () => {
  $('houseName').value = ''; $('newHouse').hidden = true; $('houseBtn').hidden = false;
  await fetchHouses(); toast(`${name} is open for business!`); openHouse(h.id);
 };
-function openHouse(id) { curHouse = id; curRiv = null; cur = null; pending = null; renderHouse(); go('house'); }
+$('renameBtn').onclick = () => { $('renameIn').value = house()?.name || ''; $('renameErr').textContent = ''; $('renameBox').hidden = false; $('renameBtn').hidden = true; $('renameIn').focus(); };
+$('renameCancel').onclick = () => { $('renameBox').hidden = true; renderHouse(); };
+$('renameSave').onclick = async () => {
+ const h = house(), name = $('renameIn').value.trim(); if (!h) return;
+ if (!name) { $('renameErr').textContent = 'Give your court a name.'; return; }
+ if (name === h.name) return $('renameCancel').onclick();
+ const {error} = await sb.from('households').update({name}).eq('id', h.id);
+ if (error) { $('renameErr').textContent = error.message; return; }
+ h.name = name; $('renameBox').hidden = true; toast(`Now in session: ${name}`); renderHouse(); renderHouseList();
+};
+function openHouse(id) { $('renameBox').hidden = true; curHouse = id; curRiv = null; cur = null; pending = null; renderHouse(); go('house'); }
 $('houseBack').onclick = () => { curHouse = null; renderRivals(); go('rivals'); };
 function renderHouse() {
  const h = house(); if (!h) { renderRivals(); return go('rivals'); }
  $('houseTitle').textContent = h.name;
+ $('renameBtn').hidden = !!h.practice || h.owner !== me.id || !$('renameBox').hidden;
  const st = houseStats(h), titles = houseTitles(h, st);
  const order = [...h.members].sort((a, b) => st[b].wins - st[a].wins || st[a].lasts - st[b].lasts || nm(a).localeCompare(nm(b)));
  const any = order.some(p => st[p].played);
@@ -1426,7 +1438,7 @@ function ffaDocHTML(d) {
  const sigs = d.players.map(p => `<div><div class="cf-sig">${d.sig?.[p] ? `<img alt="${esc(nm(p))}'s signature" src="${d.sig[p]}">` : ''}</div><span>${esc(nm(p))}</span></div>`).join('');
  const how = {qd:'one shot each, fastest wins', bar:'one shot each, closest to center wins', tap:'one go each, most taps wins', mem:'one go each, longest pattern wins', egg:'one egg each, most points wins', card:'one card each, highest wins'}[d.game];
  return `<div class="cf-tab">GROUP CASE</div><div class="cf-sheet">${CLIP}${stamp}
-  <div class="cf-no">CASE #${esc(d.no)} · ${esc(h.name || 'Court')}</div><div class="ffa-list">${chips}</div>
+  <div class="cf-no">CASE #${esc(d.no)}</div><div class="cf-court">${esc(h.name || 'Court')}</div><div class="ffa-list">${chips}</div>
   <dl class="cf-f"><dt>The dispute</dt><dd>${esc(d.q)}</dd><dt>The trial</dt><dd>${gameName(d.game)} · ${how}</dd></dl>
   ${ffaOutcomeHTML(d)}
   <div class="cf-foot"><div class="cf-fine">Everyone plays once, on their own time. Ties go to whoever played first. Group rulings are final. Just for fun, not legally binding.</div><div class="cf-sticky">${JD.svg('right')}<div><b>Presiding</b>Judge I.M. Wright<i>"Order in the court!"</i></div></div></div>

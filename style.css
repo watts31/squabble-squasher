@@ -507,3 +507,7 @@ button img,button svg,.item svg{pointer-events:none}
 .tglRow{display:flex;align-items:center;gap:10px;margin:10px 0 4px;font-weight:700}
 .tglRow input{width:22px;height:22px;accent-color:var(--red)}
 .item.blocked{opacity:.6}
+
+/* closed stamp replaces the status stamp (top right), never covers the terms */
+.cf-stamp.shut{border-color:#1e1b2e;color:#1e1b2e;animation:none}
+.cf-court{font-family:"Lilita One",sans-serif;font-size:15px;color:#2b2118;margin:6px 0 0 20px;max-width:calc(100% - 130px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

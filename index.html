@@ -127,6 +127,13 @@
 <section data-s="house">
  <div class="wrap">
   <div class="top"><button class="back" id="houseBack" aria-label="Back">‹</button><h2 id="houseTitle">Court</h2></div>
+  <button class="link" id="renameBtn" hidden style="min-height:0;padding:0 0 8px;font-size:14px">✎ Rename this court</button>
+  <div class="card" id="renameBox" hidden>
+   <label class="l" for="renameIn">New court name</label>
+   <input type="text" id="renameIn" maxlength="30" placeholder="Watts District Court">
+   <div style="display:flex;gap:8px;margin-top:10px"><button class="btn red" id="renameSave" style="flex:1">Save</button><button class="btn ghost" id="renameCancel" style="flex:1">Cancel</button></div>
+   <p class="err" id="renameErr"></p>
+  </div>
   <div id="houseBoard"></div>
   <button class="btn red big" id="ffaBtn">Everybody plays</button>
   <p class="note" style="margin-top:4px">One shot each at Quick Draw or Stop the Bar. Last place gets squashed.</p>
