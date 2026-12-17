@@ -41,15 +41,18 @@ const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xx
 
 /* ---------- state ---------- */
 const cfg = window.SQUABBLE_CONFIG || {};
-let me = LS.get('ss_me', null);          // {id, name}
-let roomCode = LS.get('ss_room', null);
-let room = null;                          // rooms row
-let rows = [];                            // squabbles rows
+let me = null;                            // {id, name}
+let rivals = [];                          // rivalries rows I'm in
+let names = {};                           // userId -> display name
+let curRiv = null;                        // open rivalry id
+let rows = [];                            // squabbles rows (all my rivalries)
 let cur = null;                           // open squabble id
 let screen = 'loading';
 let sb = null, channel = null;
 let pending = null;                       // local edit in progress {kind, id, terms, penalty}
 let animating = false, needRender = false;
+let inviteCode = null;                    // invite from the link that opened the app
+let signUpMode = false, recovering = false;
 
 /* ---------- helpers ---------- */
 function go(s) {
@@ -59,13 +62,19 @@ function go(s) {
 }
 let toastT;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => t.style.display = 'none', 3200); }
-const partner = () => room ? Object.keys(room.players || {}).find(k => k !== me.id) : null;
-const nm = pid => pid === me.id ? (me.name || 'You') : (room?.players?.[pid]?.name || 'Partner');
+const riv = () => rivals.find(r => r.id === curRiv) || null;
+const otherOf = r => r ? (r.player_a === me.id ? r.player_b : r.player_a) : null;
+const partner = () => otherOf(riv());
+const nm = pid => pid === me.id ? (me.name || 'You') : (names[pid] || 'Partner');
 const other = pid => pid === me.id ? partner() : me.id;
 const get = id => rows.find(r => r.id === id);
+const here = () => rows.filter(r => r.rivalry === curRiv);
 function monthKey() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0'); }
-function appealsLeft(pid) { const x = room?.appeals?.[pid]; return x && x.m === monthKey() ? Math.max(0, APPEALS_PER_MONTH - x.used) : APPEALS_PER_MONTH; }
+function appealsLeft(pid, r = riv()) { const x = r?.appeals?.[pid]; return x && x.m === monthKey() ? Math.max(0, APPEALS_PER_MONTH - x.used) : APPEALS_PER_MONTH; }
 const gameName = k => GAMES.find(g => g[0] === k)[1];
+const INV_CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const newCode = () => Array.from({length:8}, () => INV_CH[Math.floor(Math.random()*INV_CH.length)]).join('');
+const inviteLink = code => location.origin + location.pathname + '?invite=' + code;
 
 function vt(d, wp, lp) {
  const w = nm(wp), l = nm(lp);
@@ -83,48 +92,68 @@ function score(d) {
 }
 const completed = d => (d.rounds || []).filter(r => d.players.every(p => r.picks[p]));
 
-function statusOf(d) {
- const o = nm(other(me.id));
+function statusOf(d, ridOverride) {
+ const r = rivals.find(x => x.id === (ridOverride || curRiv));
+ const o = nm(otherOf(r));
  if (d.phase === 'contract') {
   const ap = d.mode === 'appeal';
   if (d.reviewer === me.id) return {hot:1, t: ap ? `Appeal to review from ${o}` : `${o} sent terms. Your signature needed`};
   return {t: ap ? `Appeal filed. Waiting on ${o}` : `Waiting for ${o} to sign`};
  }
  if (d.phase === 'match') {
-  const r = d.rounds[d.rounds.length-1], sc = score(d), pre = d.mode === 'appeal' ? 'Appeal match · ' : '';
-  const tally = `${sc[me.id]}–${sc[other(me.id)]}`;
-  if (!r.picks[me.id]) return {hot:1, t:`${pre}Your move (${tally})`};
+  const rr = d.rounds[d.rounds.length-1], sc = score(d), pre = d.mode === 'appeal' ? 'Appeal match · ' : '';
+  const op = d.players.find(p => p !== me.id), tally = `${sc[me.id]}–${sc[op]}`;
+  if (!rr.picks[me.id]) return {hot:1, t:`${pre}Your move (${tally})`};
   return {t:`${pre}Waiting for ${o} to pick (${tally})`};
  }
  if (d.phase === 'verdict') return {t:`${nm(d.result.wp)} won · ${d.result.stamp.toLowerCase()}`, done:1};
- if (d.phase === 'rejected') return {t:`Torn up by ${nm(d.rejectedBy)}`, done:1, hot: d.rejectedBy !== me.id ? 0 : 0};
+ if (d.phase === 'rejected') return {t:`Torn up by ${nm(d.rejectedBy)}`, done:1};
  return {t:''};
 }
 
 /* ---------- supabase data ---------- */
-async function fetchRows() {
- const {data, error} = await sb.from('squabbles').select('*').eq('room', roomCode).order('updated_at', {ascending:false}).limit(60);
- if (error) { toast('Could not load squabbles: ' + error.message); return; }
- rows = data;
+async function fetchAll() {
+ const [{data: rv, error: e1}, {data: sq, error: e2}] = await Promise.all([
+  sb.from('rivalries').select('*').order('created_at', {ascending:false}),
+  sb.from('squabbles').select('*').order('updated_at', {ascending:false}).limit(200)]);
+ if (e1 || e2) { toast('Could not load: ' + (e1 || e2).message); return; }
+ rivals = rv; rows = sq;
+ await fetchNames();
+}
+async function fetchNames() {
+ const ids = [...new Set(rivals.flatMap(r => [r.player_a, r.player_b]).filter(x => x && x !== me.id))];
+ if (!ids.length) return;
+ const {data} = await sb.from('profiles').select('id,name').in('id', ids);
+ for (const p of data || []) names[p.id] = p.name;
 }
 async function fetchRow(id) {
  const {data, error} = await sb.from('squabbles').select('*').eq('id', id).single();
  if (error) throw error;
  upsertRow(data, true); return data;
 }
-async function fetchRoom() {
- const {data, error} = await sb.from('rooms').select('*').eq('code', roomCode).maybeSingle();
- if (error) throw error;
+async function fetchRivalry(id) {
+ const {data} = await sb.from('rivalries').select('*').eq('id', id).maybeSingle();
+ if (data) upsertRival(data, true);
  return data;
 }
 function upsertRow(row, quiet) {
+ if (!rivals.some(r => r.id === row.rivalry)) return;
  const i = rows.findIndex(r => r.id === row.id);
  if (i >= 0) { if (rows[i].version > row.version) return; rows[i] = row; } else rows.unshift(row);
  rows.sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''));
  if (!quiet) refreshView(row.id);
 }
+async function upsertRival(r, quiet) {
+ if (r.player_a !== me.id && r.player_b !== me.id) return;
+ const i = rivals.findIndex(x => x.id === r.id);
+ const joined = i >= 0 && !rivals[i].player_b && r.player_b;
+ if (i >= 0) rivals[i] = r; else rivals.unshift(r);
+ if (joined || !names[otherOf(r)]) await fetchNames();
+ if (joined && !quiet) toast(`${nm(otherOf(r))} joined! Time to squabble.`);
+ if (!quiet) refreshView();
+}
 async function insertRow(d) {
- const {data, error} = await sb.from('squabbles').insert({room: roomCode, data: d, status: d.phase, version: 1}).select().single();
+ const {data, error} = await sb.from('squabbles').insert({rivalry: curRiv, data: d, status: d.phase, version: 1}).select().single();
  if (error) { toast('Could not send: ' + error.message); return null; }
  upsertRow(data, true); return data;
 }
@@ -144,22 +173,24 @@ async function mutate(id, fn) {
  return null;
 }
 async function useAppeal() {
- const r = await fetchRoom(); const a = r.appeals || {}; const m = monthKey();
+ const r = await fetchRivalry(curRiv); if (!r) return;
+ const a = r.appeals || {}; const m = monthKey();
  const x = a[me.id] && a[me.id].m === m ? a[me.id] : {m, used:0};
  x.used++; a[me.id] = x;
- await sb.from('rooms').update({appeals: a}).eq('code', roomCode);
- room.appeals = a;
+ await sb.from('rivalries').update({appeals: a}).eq('id', curRiv);
+ r.appeals = a;
 }
 function subscribe() {
  if (channel) sb.removeChannel(channel);
- channel = sb.channel('room-' + roomCode)
-  .on('postgres_changes', {event:'*', schema:'public', table:'squabbles', filter:'room=eq.' + roomCode}, p => { if (p.new && p.new.id) upsertRow(p.new); })
-  .on('postgres_changes', {event:'*', schema:'public', table:'rooms', filter:'code=eq.' + roomCode}, p => { if (p.new && p.new.code) { room = p.new; refreshView(); } })
+ channel = sb.channel('me-' + me.id)
+  .on('postgres_changes', {event:'*', schema:'public', table:'squabbles'}, p => { if (p.new && p.new.id) upsertRow(p.new); })
+  .on('postgres_changes', {event:'*', schema:'public', table:'rivalries'}, p => { if (p.new && p.new.id) upsertRival(p.new); })
   .subscribe();
 }
 
 /* re-render whatever is on screen after remote changes, without clobbering local edits */
 function refreshView(id) {
+ if (screen === 'rivals') return renderRivals();
  if (screen === 'home') return renderHome();
  if (!cur || (id && id !== cur)) return;
  if (['draft','appeal','sent','binding','denied'].includes(screen)) return;
@@ -168,93 +199,169 @@ function refreshView(id) {
  openSquabble(cur);
 }
 
-/* ---------- boot ---------- */
+/* ---------- boot + auth ---------- */
 async function boot() {
  if (!cfg.url || !cfg.anonKey || /YOUR_/.test(cfg.url + cfg.anonKey)) return go('config');
  if (!window.supabase) { toast('Could not load Supabase. Check your connection.'); return go('config'); }
- sb = window.supabase.createClient(cfg.url, cfg.anonKey, {auth:{persistSession:false}});
- const join = new URLSearchParams(location.search).get('join');
- if (join) $('joinCode').value = join.toUpperCase();
- if (me) $('myName').value = me.name;
- if (!me || !roomCode || (join && join.toUpperCase() !== roomCode)) return go('setup');
- await enterRoom();
+ sb = window.supabase.createClient(cfg.url, cfg.anonKey);
+ const qs = new URLSearchParams(location.search);
+ inviteCode = (qs.get('invite') || '').toUpperCase() || null;
+ if (inviteCode) LS.set('ss_invite', inviteCode); else inviteCode = LS.get('ss_invite', null);
+ sb.auth.onAuthStateChange((ev, session) => {
+  if (ev === 'PASSWORD_RECOVERY') { recovering = true; go('reset'); return; }
+  if (ev === 'SIGNED_OUT') { me = null; rivals = []; rows = []; names = {}; showAuth(); }
+ });
+ const {data: {session}} = await sb.auth.getSession();
+ if (recovering) return;
+ if (session) return afterSignIn(session.user);
+ showAuth();
 }
-async function enterRoom() {
+async function showAuth() {
+ go('auth'); renderAuth();
+ const b = $('inviteBanner');
+ if (!inviteCode) { b.style.display = 'none'; return; }
+ const {data} = await sb.rpc('invite_info', {code: inviteCode});
+ if (data) { b.style.display = 'block'; b.innerHTML = `<b>${esc(data)}</b> challenged you to Squabble Squasher! Create an account (or sign in) to accept.`; if (!signUpMode) { signUpMode = true; renderAuth(); } }
+ else b.style.display = 'none';
+}
+function renderAuth() {
+ $('authTitle').textContent = signUpMode ? 'Create your account' : 'Sign in';
+ $('authGo').textContent = signUpMode ? 'Create account' : 'Sign in';
+ $('nameRow').style.display = signUpMode ? 'block' : 'none';
+ $('authPass').autocomplete = signUpMode ? 'new-password' : 'current-password';
+ $('authToggle').textContent = signUpMode ? 'Already have an account? Sign in' : 'New here? Create an account';
+ $('authForgot').style.display = signUpMode ? 'none' : '';
+ $('authErr').textContent = '';
+}
+$('authToggle').onclick = () => { signUpMode = !signUpMode; renderAuth(); };
+$('authForm').onsubmit = async e => {
+ e.preventDefault();
+ const email = $('authEmail').value.trim(), password = $('authPass').value, name = $('authName').value.trim();
+ const err = $('authErr'); err.textContent = '';
+ if (!/^\S+@\S+\.\S+$/.test(email)) { err.textContent = 'Enter a valid email.'; return; }
+ if (password.length < 6) { err.textContent = 'Passwords need at least 6 characters.'; return; }
+ if (signUpMode && !name) { err.textContent = 'Add your name so your rival knows who you are.'; return; }
+ $('authGo').disabled = true;
+ try {
+  if (signUpMode) {
+   const {data, error} = await sb.auth.signUp({email, password, options:{data:{name}, emailRedirectTo: location.origin + location.pathname}});
+   if (error) throw error;
+   if (!data.session) { err.style.color = 'var(--teal)'; err.textContent = 'Check your email to confirm your account, then come back and sign in.'; signUpMode = false; setTimeout(renderAuth, 4000); return; }
+   await afterSignIn(data.user, name);
+  } else {
+   const {data, error} = await sb.auth.signInWithPassword({email, password});
+   if (error) throw error;
+   await afterSignIn(data.user);
+  }
+ } catch (x) { err.style.color = ''; err.textContent = /Invalid login/i.test(x.message) ? 'Wrong email or password.' : x.message; }
+ finally { $('authGo').disabled = false; }
+};
+$('authForgot').onclick = async () => {
+ const email = $('authEmail').value.trim(), err = $('authErr');
+ if (!/^\S+@\S+\.\S+$/.test(email)) { err.textContent = 'Type your email above first, then tap "Forgot password?"'; return; }
+ const {error} = await sb.auth.resetPasswordForEmail(email, {redirectTo: location.origin + location.pathname});
+ err.style.color = error ? '' : 'var(--teal)';
+ err.textContent = error ? error.message : 'Password reset email sent. Open the link on this phone.';
+};
+$('resetForm').onsubmit = async e => {
+ e.preventDefault();
+ const p = $('newPass').value; if (p.length < 6) { $('resetErr').textContent = 'At least 6 characters.'; return; }
+ const {data, error} = await sb.auth.updateUser({password: p});
+ if (error) { $('resetErr').textContent = error.message; return; }
+ recovering = false; toast('Password updated'); afterSignIn(data.user);
+};
+async function afterSignIn(user, nameHint) {
  go('loading');
- try { room = await fetchRoom(); } catch (e) { toast('Could not reach Supabase: ' + e.message); return go('setup'); }
- if (!room || !room.players?.[me.id]) { LS.del('ss_room'); roomCode = null; return go('setup'); }
- await fetchRows();
+ let {data: prof} = await sb.from('profiles').select('id,name').eq('id', user.id).maybeSingle();
+ if (!prof) {   // trigger normally creates it; this is a fallback
+  const name = (nameHint || user.user_metadata?.name || user.email.split('@')[0]).slice(0, 24);
+  const r = await sb.from('profiles').insert({id: user.id, name}).select().single(); prof = r.data || {id: user.id, name};
+ }
+ me = {id: user.id, name: prof.name};
+ await fetchAll();
  subscribe();
- if (location.search) history.replaceState(null, '', location.pathname);
- renderHome(); go('home');
+ if (location.search || location.hash) history.replaceState(null, '', location.pathname);
+ if (inviteCode) { const code = inviteCode; inviteCode = null; LS.del('ss_invite'); if (await acceptInvite(code)) return; }
+ const live = rivals.filter(r => r.player_b);
+ if (live.length === 1 && !rivals.some(r => !r.player_b)) return openRivalry(live[0].id);
+ renderRivals(); go('rivals');
+}
+async function acceptInvite(code) {
+ const {data: rid, error} = await sb.rpc('accept_invite', {code});
+ if (error) { toast(error.message); renderRivals(); go('rivals'); return false; }
+ await fetchAll(); subscribe();
+ toast(`You're connected with ${nm(otherOf(rivals.find(r => r.id === rid)))}!`);
+ openRivalry(rid); return true;
 }
 document.addEventListener('visibilitychange', async () => {
- if (document.visibilityState !== 'visible' || !sb || !roomCode) return;
- try { const r = await fetchRoom(); if (r) room = r; await fetchRows(); refreshView(cur); } catch {}
+ if (document.visibilityState !== 'visible' || !sb || !me) return;
+ try { await fetchAll(); refreshView(cur); } catch {}
 });
 
-/* ---------- setup ---------- */
-function needName() {
- const n = $('myName').value.trim();
- if (!n) { $('setupErr').textContent = 'Add your name first.'; $('myName').focus(); return null; }
- me = {id: me?.id || uuid(), name: n}; LS.set('ss_me', me); return n;
+/* ---------- rivalries list ---------- */
+function renderRivals() {
+ $('hello').textContent = `Hi, ${me.name}! Who are we squabbling with?`;
+ const live = rivals.filter(r => r.player_b), open = rivals.filter(r => !r.player_b);
+ const card = r => {
+  const list = rows.filter(x => x.rivalry === r.id), sts = list.map(x => statusOf(x.data, r.id));
+  const hot = sts.filter(s => s.hot).length, wins = list.filter(x => x.data.phase === 'verdict' && x.data.result.wp === me.id).length, losses = list.filter(x => x.data.phase === 'verdict' && x.data.result.wp !== me.id).length;
+  return `<button class="item${hot ? ' hot' : ''}" data-r="${r.id}"><i class="sw court"></i><div><b>vs ${esc(nm(otherOf(r)))}</b><span>${hot ? `${hot} need${hot === 1 ? 's' : ''} you · ` : ''}Record ${wins}–${losses}</span></div></button>`;
+ };
+ const pend = r => `<div class="item" style="cursor:default"><i class="sw ring"></i><div style="flex:1"><b>Invite waiting</b><span>Code ${esc(r.invite_code)} · not accepted yet</span><div style="display:flex;gap:6px;margin-top:6px"><button class="link" data-copy="${esc(r.invite_code)}" style="padding:0">Copy link</button><button class="link" data-cancel="${r.id}" style="padding:0">Cancel</button></div></div></div>`;
+ $('rivalList').innerHTML = `<div class="sec">Your rivalries</div>` + (live.length ? live.map(card).join('') : '<p class="empty">No rivals yet. Invite someone to get started.</p>')
+  + (open.length ? `<div class="sec">Open invites</div>` + open.map(pend).join('') : '');
+ const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+ $('installTip').textContent = standalone ? '' : 'Tip: browser menu → "Install app" to put it on your home screen.';
 }
-const CODE_CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-$('createRoom').onclick = async () => {
- $('setupErr').textContent = ''; if (!needName()) return;
- for (let i = 0; i < 5; i++) {
-  const code = Array.from({length:6}, () => CODE_CH[Math.floor(Math.random()*CODE_CH.length)]).join('');
-  const {error} = await sb.from('rooms').insert({code, players: {[me.id]: {name: me.name}}, appeals: {}});
-  if (!error) { roomCode = code; LS.set('ss_room', code); return enterRoom(); }
-  if (error.code !== '23505') { $('setupErr').textContent = 'Could not create room: ' + error.message; return; }
+$('rivalList').onclick = async e => {
+ const r = e.target.closest('[data-r]'); if (r) return openRivalry(r.dataset.r);
+ const c = e.target.closest('[data-copy]'); if (c) return copyInvite(c.dataset.copy);
+ const x = e.target.closest('[data-cancel]');
+ if (x) { const {error} = await sb.from('rivalries').delete().eq('id', x.dataset.cancel); if (error) return toast(error.message);
+  rivals = rivals.filter(v => v.id !== x.dataset.cancel); $('invite').style.display = 'none'; renderRivals(); }
+};
+async function copyInvite(code) {
+ const link = inviteLink(code);
+ try { await navigator.clipboard.writeText(`I challenge you to Squabble Squasher! ${link}`); toast('Invite link copied. Send it!'); }
+ catch { toast('Copy failed. Long-press the link to copy it.'); }
+}
+$('inviteBtn').onclick = async () => {
+ const existing = rivals.find(r => !r.player_b);
+ let code = existing?.invite_code;
+ if (!code) {
+  code = newCode();
+  const {data, error} = await sb.from('rivalries').insert({player_a: me.id, invite_code: code}).select().single();
+  if (error) return toast('Could not create invite: ' + error.message);
+  rivals.unshift(data); renderRivals();
  }
+ $('invite').style.display = 'block'; $('invLink').textContent = inviteLink(code);
+ $('copyInvite').onclick = () => copyInvite(code);
 };
-$('joinRoom').onclick = async () => {
- $('setupErr').textContent = ''; if (!needName()) return;
- const code = $('joinCode').value.trim().toUpperCase();
- if (code.length !== 6) { $('setupErr').textContent = 'Room codes are 6 characters.'; return; }
- roomCode = code;
- let r; try { r = await fetchRoom(); } catch (e) { $('setupErr').textContent = e.message; return; }
- if (!r) { $('setupErr').textContent = 'No room with that code.'; return; }
- const players = r.players || {};
- if (!players[me.id] && Object.keys(players).length >= 2) { $('setupErr').textContent = 'That room already has two players.'; return; }
- players[me.id] = {name: me.name};
- const {error} = await sb.from('rooms').update({players}).eq('code', code);
- if (error) { $('setupErr').textContent = 'Could not join: ' + error.message; return; }
- LS.set('ss_room', code); enterRoom();
+$('codeGo').onclick = async () => {
+ const code = $('codeIn').value.trim().toUpperCase(); $('codeErr').textContent = '';
+ if (code.length < 6) { $('codeErr').textContent = 'Codes are 8 characters.'; return; }
+ if (await acceptInvite(code)) $('codeIn').value = '';
 };
+$('signOut').onclick = async () => { if (channel) sb.removeChannel(channel); await sb.auth.signOut(); };
 
-/* ---------- home ---------- */
+/* ---------- one rivalry ---------- */
+function openRivalry(id) { curRiv = id; cur = null; pending = null; renderHome(); go('home'); }
+$('homeBack').onclick = () => { curRiv = null; renderRivals(); go('rivals'); };
 function renderHome() {
- if (!room) return;
+ const r = riv(); if (!r) { renderRivals(); return go('rivals'); }
  const p = partner();
- $('roomCode').textContent = roomCode;
- $('duo').textContent = p ? `${nm(me.id)} vs ${nm(p)}` : `${nm(me.id)}, flying solo for now`;
- $('invite').style.display = p ? 'none' : 'block';
- const link = location.origin + location.pathname + '?join=' + roomCode;
- $('invCode').textContent = roomCode; $('invLink').textContent = link;
+ $('duo').textContent = `${nm(me.id)} vs ${nm(p)}`;
  $('newSq').disabled = !p;
  const groups = {hot: [], wait: [], done: []};
- for (const r of rows) { const s = statusOf(r.data); (s.done ? groups.done : s.hot ? groups.hot : groups.wait).push([r, s]); }
- const item = ([r, s]) => `<button class="item${s.hot ? ' hot' : ''}" data-id="${r.id}"><i class="sw ${esc(r.data.cat)}"></i><div><b>${esc(r.data.q)}</b><span>${esc(s.t)}</span></div></button>`;
+ for (const x of here()) { const s = statusOf(x.data); (s.done ? groups.done : s.hot ? groups.hot : groups.wait).push([x, s]); }
+ const item = ([x, s]) => `<button class="item${s.hot ? ' hot' : ''}" data-id="${x.id}"><i class="sw ${esc(x.data.cat)}"></i><div><b>${esc(x.data.q)}</b><span>${esc(s.t)}</span></div></button>`;
  const sec = (title, list, empty) => `<div class="sec">${title}</div>` + (list.length ? list.map(item).join('') : `<p class="empty">${empty}</p>`);
  $('lists').innerHTML = (groups.hot.length ? sec('Needs you', groups.hot, '') : '')
-  + sec('In progress', groups.wait, rows.length ? 'Nothing waiting on your partner.' : 'No squabbles yet. Start one!')
+  + sec('In progress', groups.wait, here().length ? `Nothing waiting on ${esc(nm(p))}.` : 'No squabbles yet. Start one!')
   + (groups.done.length ? sec('Settled', groups.done.slice(0, 20), '') : '');
  $('myAppeals').textContent = `Your appeals left this month: ${appealsLeft(me.id)} of ${APPEALS_PER_MONTH}`;
- const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
- $('installTip').textContent = standalone ? '' : 'Tip: use your browser menu → "Add to Home screen" to install it like an app.';
 }
 $('lists').onclick = e => { const b = e.target.closest('.item'); if (b) openSquabble(b.dataset.id); };
-$('copyInvite').onclick = async () => {
- const link = $('invLink').textContent;
- try { await navigator.clipboard.writeText(`Let's settle our squabbles: ${link}`); toast('Invite link copied'); } catch { toast('Copy failed. Long-press the link to copy it.'); }
-};
-let leaveArmed = false;
-$('leaveRoom').onclick = () => {
- if (!leaveArmed) { leaveArmed = true; $('leaveRoom').textContent = 'Tap again to leave this room'; setTimeout(() => { leaveArmed = false; $('leaveRoom').textContent = 'Leave room'; }, 3000); return; }
- LS.del('ss_room'); roomCode = null; room = null; rows = []; if (channel) sb.removeChannel(channel); go('setup');
-};
 $('newSq').onclick = () => {
  pending = {kind:'new', terms:{q:'', cat:'court', stake:'loser_picks', custom:'', game:'rps', type:'idk'}, catPicked:false, typePicked:false};
  renderDraft(); go('draft');
@@ -262,7 +369,8 @@ $('newSq').onclick = () => {
 
 /* ---------- route a squabble to its screen ---------- */
 function openSquabble(id) {
- cur = id; const r = get(id); if (!r) { renderHome(); return go('home'); }
+ cur = id; const r = get(id); if (!r) return toHome();
+ curRiv = r.rivalry;
  const d = r.data;
  pending = null;
  if (d.phase === 'contract') { renderContract(d, d.reviewer === me.id ? 'review' : 'waiting'); return go('contract'); }
@@ -273,7 +381,7 @@ function openSquabble(id) {
   return go('rejected');
  }
 }
-const toHome = () => { cur = null; pending = null; renderHome(); go('home'); };
+const toHome = () => { cur = null; pending = null; if (!riv()) { renderRivals(); return go('rivals'); } renderHome(); go('home'); };
 ['rejHome','mBack','vHome'].forEach(i => $(i).onclick = toHome);
 
 /* ---------- draft ---------- */

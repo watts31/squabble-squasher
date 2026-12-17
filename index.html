@@ -27,26 +27,66 @@
 <!-- Loading -->
 <section data-s="loading" class="on"><div class="full"><h2>Loading…</h2></div></section>
 
-<!-- Setup: name + create/join room -->
-<section data-s="setup">
+<!-- Sign in / sign up -->
+<section data-s="auth">
  <div class="wrap">
   <div class="home" style="padding-top:8px">
-   <div class="logo" style="width:min(180px,46vw)" aria-hidden="true"><img src="icons/icon-512-v2.png" alt="" style="width:100%;height:100%;border-radius:22%;box-shadow:0 6px 0 var(--line)"></div>
+   <div class="logo" style="width:min(160px,42vw)" aria-hidden="true"><img src="icons/icon-512-v2.png" alt="" style="width:100%;height:100%;border-radius:22%;box-shadow:0 6px 0 var(--line)"></div>
    <h1>Squabble Squasher</h1>
    <p>Settle it with a game.</p>
   </div>
-  <div class="card">
-   <label class="l" for="myName">Your name</label>
-   <input type="text" id="myName" maxlength="16" placeholder="Christopher" autocomplete="nickname">
+  <div class="card" id="inviteBanner" style="display:none;background:var(--y);color:#1e1b2e"></div>
+  <form class="card" id="authForm" novalidate>
+   <h2 id="authTitle" style="font-size:24px;margin-bottom:12px">Sign in</h2>
+   <div id="nameRow" style="display:none;margin-bottom:12px"><label class="l" for="authName">Your name</label><input type="text" id="authName" maxlength="24" placeholder="Christopher" autocomplete="nickname"></div>
+   <label class="l" for="authEmail">Email</label>
+   <input type="email" id="authEmail" autocomplete="email" inputmode="email" placeholder="you@example.com" style="width:100%;min-height:50px;padding:10px 14px;font:16px Nunito,sans-serif;border:2.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);margin-bottom:12px">
+   <label class="l" for="authPass">Password</label>
+   <input type="password" id="authPass" autocomplete="current-password" placeholder="At least 6 characters" style="width:100%;min-height:50px;padding:10px 14px;font:16px Nunito,sans-serif;border:2.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)">
+   <button class="btn red" id="authGo" type="submit" style="width:100%;margin-top:16px">Sign in</button>
+   <p class="err" id="authErr"></p>
+   <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px">
+    <button class="link" id="authToggle" type="button">New here? Create an account</button>
+    <button class="link" id="authForgot" type="button">Forgot password?</button>
+   </div>
+  </form>
+ </div>
+</section>
+
+<!-- Set a new password (after reset email) -->
+<section data-s="reset">
+ <div class="wrap">
+  <form class="card" id="resetForm" novalidate style="margin-top:30px">
+   <h2 style="font-size:24px;margin-bottom:12px">Choose a new password</h2>
+   <label class="l" for="newPass">New password</label>
+   <input type="password" id="newPass" autocomplete="new-password" placeholder="At least 6 characters" style="width:100%;min-height:50px;padding:10px 14px;font:16px Nunito,sans-serif;border:2.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)">
+   <button class="btn red" type="submit" style="width:100%;margin-top:16px">Save password</button>
+   <p class="err" id="resetErr"></p>
+  </form>
+ </div>
+</section>
+
+<!-- Rivalries -->
+<section data-s="rivals">
+ <div class="wrap">
+  <div class="hdr"><h1>Squabble Squasher</h1></div>
+  <p class="duo" id="hello"></p>
+  <button class="btn red big" id="inviteBtn">Invite someone</button>
+  <div class="card" id="invite" style="display:none">
+   <label class="l">Invite link ready</label>
+   <p style="margin:0 0 12px">Send this to the person you want to squabble with. Once they sign up, you're connected.</p>
+   <button class="btn ghost" id="copyInvite" style="width:100%">Copy invite link</button>
+   <p class="note" id="invLink" style="word-break:break-all;text-align:left"></p>
   </div>
-  <div class="card">
-   <label class="l">Start fresh</label>
-   <button class="btn red" id="createRoom" style="width:100%">Create a room</button>
-   <div class="or">or join your partner</div>
-   <label class="l" for="joinCode">Room code</label>
-   <input type="text" id="joinCode" maxlength="6" placeholder="ABC123" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:3px">
-   <button class="btn teal" id="joinRoom" style="width:100%;margin-top:10px">Join room</button>
-   <p class="err" id="setupErr"></p>
+  <div id="rivalList"></div>
+  <div class="card" style="margin-top:18px">
+   <label class="l" for="codeIn">Got an invite code?</label>
+   <div style="display:flex;gap:8px"><input type="text" id="codeIn" maxlength="10" placeholder="ABCD2345" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:2px"><button class="btn teal" id="codeGo" style="flex:none">Join</button></div>
+   <p class="err" id="codeErr"></p>
+  </div>
+  <div class="foot">
+   <div id="installTip"></div>
+   <button class="link" id="signOut">Sign out</button>
   </div>
  </div>
 </section>
@@ -54,20 +94,11 @@
 <!-- Home -->
 <section data-s="home">
  <div class="wrap">
-  <div class="hdr"><h1>Squabble Squasher</h1><span class="code" id="roomCode"></span></div>
-  <p class="duo" id="duo"></p>
-  <div class="card" id="invite" style="display:none">
-   <label class="l">Waiting for your partner</label>
-   <p style="margin:0 0 12px">Send them this link, or have them enter code <b id="invCode"></b>.</p>
-   <button class="btn ghost" id="copyInvite" style="width:100%">Copy invite link</button>
-   <p class="note" id="invLink" style="word-break:break-all;text-align:left"></p>
-  </div>
+  <div class="top"><button class="back" id="homeBack" aria-label="All rivalries">‹</button><h2 id="duo">Rivalry</h2></div>
   <button class="btn red big" id="newSq">Start a squabble</button>
   <div id="lists"></div>
   <div class="foot">
    <div id="myAppeals"></div>
-   <div id="installTip" style="margin-top:6px"></div>
-   <button class="link" id="leaveRoom">Leave room</button>
   </div>
  </div>
 </section>

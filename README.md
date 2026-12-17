@@ -2,10 +2,11 @@
 
 Settle it with a game. Draft a playful contract, get it signed (or amended), play a quick minigame, and the verdict is final… unless you file an appeal.
 
-An installable web app (PWA) for Android and iPhone, backed by Supabase. No accounts yet: each phone gets a local player ID, and two players pair up with a 6-character room code.
+An installable web app (PWA) for Android and iPhone, backed by Supabase. Players sign up with email and password, then connect through an invite link to start a rivalry (one head-to-head per person you play with).
 
 ## Features
-- Rooms: create a room, share the invite link or code, your partner joins
+- Accounts: email + password sign-up, password reset
+- Rivalries: invite someone with a link or code; each rivalry keeps its own squabbles, record and appeals
 - Squabble contracts with configurable stakes (winner picks, loser picks, loser does it, veto, custom)
 - Sign with your finger, or amend with counter-offers until both sign
 - Rock Paper Scissors, best of 3, playable on your own time or live
@@ -19,8 +20,12 @@ An installable web app (PWA) for Android and iPhone, backed by Supabase. No acco
 3. **GitHub Pages**: Settings → Pages → Source: Deploy from a branch → `main` / `(root)` → Save. The app appears at `https://<user>.github.io/squabble-squasher/`.
 4. On your phone, open the link, then browser menu → Add to Home screen.
 
-## Security note (testing phase)
-With no accounts, the database policies let anyone holding the anon key read and write rooms and squabbles. Room codes keep rooms apart, but this isn't private. Tighten the policies when accounts are added.
+## Supabase auth settings
+- Authentication → URL Configuration: Site URL `https://<user>.github.io/squabble-squasher/` (also add it under Redirect URLs)
+- Authentication → Sign In / Providers → Email: enabled. Turn "Confirm email" off for easy testing; turn it back on (with a custom SMTP sender) before launch.
+
+## Security
+Row Level Security limits every table to signed-in users, and squabbles to the two players in that rivalry. Invites are accepted through a database function so nobody can join someone else's rivalry directly.
 
 ## Files
 - `index.html`, `style.css`, `app.js`: the app
