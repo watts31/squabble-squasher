@@ -446,7 +446,8 @@ $('soundBtn').onclick = () => { $('soundBtn').textContent = 'Sound: ' + (SFX.tog
 $('signOut').onclick = async () => { if (channel) sb.removeChannel(channel); await sb.auth.signOut(); };
 
 /* ---------- one rivalry ---------- */
-function openRivalry(id) { curRiv = id; cur = null; pending = null; renderHome(); go('home'); }
+let showAllSettled = false;
+function openRivalry(id) { if (id !== curRiv) showAllSettled = false; curRiv = id; cur = null; pending = null; renderHome(); go('home'); }
 $('homeBack').onclick = () => { curRiv = null; renderRivals(); go('rivals'); };
 function renderHome() {
  const r = riv(); if (!r) { renderRivals(); return go('rivals'); }
@@ -462,10 +463,11 @@ function renderHome() {
  const sec = (title, list, empty) => `<div class="sec">${title}</div>` + (list.length ? list.map(item).join('') : `<p class="empty">${empty}</p>`);
  $('lists').innerHTML = (groups.hot.length ? sec('Needs you', groups.hot, '') : '')
   + sec('In progress', groups.wait, here().length ? `Nothing waiting on ${esc(nm(p))}.` : 'No squabbles yet. Start one!')
-  + (groups.done.length ? sec('Settled', groups.done.slice(0, 20), '') : '');
+  + (groups.done.length ? sec('Settled', showAllSettled ? groups.done : groups.done.slice(0, 5), '')
+     + (groups.done.length > 5 ? `<button class="btn ghost" id="toggleSettled" style="width:100%">${showAllSettled ? 'Show fewer' : `Show all ${groups.done.length} settled cases`}</button>` : '') : '');
  $('myAppeals').textContent = r.practice ? `${BOT_NAME} is a bot rival: he plays random moves, and his cases stay on this phone. Appeals left: ${appealsLeft(me.id)} of ${APPEALS_PER_MONTH}` : `Your appeals left this month: ${appealsLeft(me.id)} of ${APPEALS_PER_MONTH}`;
 }
-$('lists').onclick = e => { const b = e.target.closest('.item'); if (b) openSquabble(b.dataset.id); };
+$('lists').onclick = e => { if (e.target.closest('#toggleSettled')) { showAllSettled = !showAllSettled; return renderHome(); } const b = e.target.closest('.item'); if (b) openSquabble(b.dataset.id); };
 $('newSq').onclick = () => {
  pending = {kind:'new', terms:{q:'', cat:'court', stake:'loser_picks', custom:'', game:'rps', type:'idk'}, catPicked:false, typePicked:false};
  renderDraft(); go('draft');
