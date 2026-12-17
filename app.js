@@ -130,7 +130,7 @@ const prKey = () => 'ss_practice_' + me.id;
 const PH = 'practice-house', BOT2 = 'bot2', BOT3 = 'bot3', BOTS = [BOT, BOT2, BOT3];
 const BOT_NAMES = {[BOT]: 'Bailiff Bob', [BOT2]: 'Clerk Carla', [BOT3]: 'Juror Jim'};
 const isPractice = id => id === PRACTICE || id === PH || get(id)?.rivalry === PRACTICE || get(id)?.household === PH;
-function practiceHouse() { return {id: PH, name: 'Practice House', owner: me.id, members: [me.id, BOT, BOT2, BOT3], practice: true}; }
+function practiceHouse() { return {id: PH, name: 'Practice Court', owner: me.id, members: [me.id, BOT, BOT2, BOT3], practice: true}; }
 function practiceRiv() { return {id: PRACTICE, player_a: me.id, player_b: BOT, appeals: LS.get(prKey() + '_appeals', {}), practice: true, created_at: ''}; }
 function savePractice() { LS.set(prKey(), rows.filter(r => r.rivalry === PRACTICE || r.household === PH).slice(0, 40)); }
 let botSigCache = null;
@@ -211,7 +211,7 @@ function statusOf(d, ridOverride) {
  }
  const r = rivals.find(x => x.id === (ridOverride || curRiv));
  const o = nm(otherOf(r));
- if (r && r.blocked_by && ['contract','match'].includes(d.phase)) return {t: 'Frozen · rivalry closed'};
+ if (r && r.blocked_by && ['contract','match'].includes(d.phase)) return {t: 'Frozen · docket closed'};
  if (d.phase === 'contract') {
   const ap = d.mode === 'appeal';
   if (d.reviewer === me.id) return {hot:1, t: ap ? `Appeal to review from ${o}` : `${o} sent terms. Your signature needed`};
@@ -243,7 +243,7 @@ async function fetchAll() {
 async function fetchHouses() {
  houses = [practiceHouse()];
  const [{data: hs, error: e1}, {data: ms, error: e2}] = await Promise.all([sb.from('households').select('*'), sb.from('household_members').select('*')]);
- if (e1 || e2) { if (!/does not exist|schema cache|relation/i.test((e1 || e2).message)) toast('Could not load households: ' + (e1 || e2).message); return; }
+ if (e1 || e2) { if (!/does not exist|schema cache|relation/i.test((e1 || e2).message)) toast('Could not load courts: ' + (e1 || e2).message); return; }
  for (const h of hs || []) houses.push({...h, members: (ms || []).filter(m => m.household === h.id).sort((a, b) => (a.joined_at || '').localeCompare(b.joined_at || '')).map(m => m.member)});
 }
 const house = () => houses.find(h => h.id === curHouse) || null;
@@ -438,7 +438,7 @@ async function afterSignIn(user, nameHint) {
  if (inviteCode) { const code = inviteCode; inviteCode = null; LS.del('ss_invite'); if (await acceptInvite(code)) { const rid = curRiv; fineFirst(() => openRivalry(rid)); return; } }
  if (houseCode) { const code = houseCode; houseCode = null; LS.del('ss_house');
   const {data: hid, error} = await sb.rpc('join_household', {code});
-  if (error) toast(error.message); else { await fetchHouses(); await fetchNames(); toast(`Welcome to ${houses.find(h => h.id === hid)?.name || 'the household'}!`); openHouse(hid); fineFirst(() => openHouse(hid)); return; } }
+  if (error) toast(error.message); else { await fetchHouses(); await fetchNames(); toast(`Welcome to ${houses.find(h => h.id === hid)?.name || 'the court'}!`); openHouse(hid); fineFirst(() => openHouse(hid)); return; } }
   renderRivals(); go('rivals');
  fineFirst(null);
 }
@@ -469,19 +469,19 @@ function renderRivals() {
  $('hero').innerHTML = JD.svg(jk) + (n
   ? `<div><b>${n} squabble${n === 1 ? '' : 's'} need${n === 1 ? 's' : ''} you</b><span>Court is waiting on your move.</span></div>`
   : live.length ? `<div><b>Court is adjourned</b><span>Nothing waiting on you. Start a new squabble?</span></div>`
-  : `<div><b>Welcome to court</b><span>Practice with Bailiff Bob, or invite someone to start a real rivalry.</span></div>`);
+  : `<div><b>Welcome to court</b><span>Practice with Bailiff Bob, or invite someone to open a real docket.</span></div>`);
  const item = x => x.data.ffa ? groupCard(x) : caseCard(x, true);
- $('needsYou').innerHTML = docketRows.length ? `<div class="sec">Your docket${n ? ` <span class="dk">${n} need${n === 1 ? 's' : ''} you</span>` : ''}</div>` + docketRows.slice(0, 8).map(item).join('') : '';
+ $('needsYou').innerHTML = docketRows.length ? `<div class="sec">On the bench${n ? ` <span class="dk">${n} need${n === 1 ? 's' : ''} you</span>` : ''}</div>` + docketRows.slice(0, 8).map(item).join('') : '';
  const card = r => {
   const list = rows.filter(x => x.rivalry === r.id), sts = list.map(x => statusOf(x.data, r.id));
   const hot = sts.filter(s => s.hot).length, wins = list.filter(x => x.data.phase === 'verdict' && x.data.result.wp === me.id).length, losses = list.filter(x => x.data.phase === 'verdict' && x.data.result.wp !== me.id).length;
   const s2 = rivalStats(r.id), fire = s2 && s2.streak >= 2 ? ` · 🔥${s2.streakWho === me.id ? 'You' : esc(nm(s2.streakWho))} ×${s2.streak}` : '';
-  if (r.blocked_by) return `<button class="item blocked" data-r="${r.id}"><i class="sw court"></i><div><b>vs ${esc(nm(otherOf(r)))}</b><span>${r.blocked_by === me.id ? 'Blocked by you' : 'Rivalry closed'} · Record ${wins}–${losses}</span></div></button>`;
-  return `<button class="item${hot ? ' hot' : ''}" data-r="${r.id}"><i class="sw court"></i><div><b>vs ${esc(nm(otherOf(r)))}${r.practice ? ' <small style="opacity:.7">(bot)</small>' : ''}</b><span>${hot ? `${hot} need${hot === 1 ? 's' : ''} you · ` : ''}Record ${wins}–${losses}${fire}</span></div></button>`;
+  if (r.blocked_by) return `<button class="item blocked" data-r="${r.id}"><i class="sw court"></i><div><b>You v. ${esc(nm(otherOf(r)))}</b><span>${r.blocked_by === me.id ? 'Blocked by you' : 'Docket closed'} · Record ${wins}–${losses}</span></div></button>`;
+  return `<button class="item${hot ? ' hot' : ''}" data-r="${r.id}"><i class="sw court"></i><div><b>You v. ${esc(nm(otherOf(r)))}${r.practice ? ' <small style="opacity:.7">(bot)</small>' : ''}</b><span>${hot ? `${hot} need${hot === 1 ? 's' : ''} you · ` : ''}Record ${wins}–${losses}${fire}</span></div></button>`;
  };
  const pend = r => `<div class="item" style="cursor:default"><i class="sw ring"></i><div style="flex:1"><b>Invite waiting</b><span>Code ${esc(r.invite_code)} · not accepted yet</span><div style="display:flex;gap:6px;margin-top:6px"><button class="link" data-copy="${esc(r.invite_code)}" style="padding:0">Copy link</button><button class="link" data-cancel="${r.id}" style="padding:0">Cancel</button></div></div></div>`;
  $('rivalList').innerHTML = live.map(card).join('') + open.map(pend).join('');
- $('inviteBtn').textContent = live.filter(r => !r.blocked_by).length > 1 ? 'Invite someone else' : 'Invite a real rival';
+ $('inviteBtn').textContent = live.filter(r => !r.blocked_by).length > 1 ? 'Invite someone else' : 'Invite someone to squabble';
  renderHouseList();
  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
  $('installTip').textContent = standalone ? '' : 'Tip: browser menu → "Install app" to put it on your home screen.';
@@ -495,8 +495,8 @@ $('startBtn').onclick = () => {
  const opts = rivals.filter(r => r.player_b && !r.practice && !r.blocked_by).concat(rivals.filter(r => r.practice)), live = opts.filter(r => !r.practice);
  if (opts.length === 1) return startWith(opts[0].id);
  const box = $('pickRival');
- box.innerHTML = `<p class="pickh">Squabble with who?</p>` + opts.map(r => `<button class="item" data-start="${r.id}"><i class="sw ${r.practice ? 'ring' : 'court'}"></i><div><b>${r.practice ? 'Practice vs ' + esc(BOT_NAME) : 'vs ' + esc(nm(otherOf(r)))}</b><span>${r.practice ? 'Just for fun, stays on this phone' : 'Real rivalry'}</span></div></button>`).join('')
-  + (live.length ? '' : '<p class="note" style="text-align:left">Invite someone below to start a real rivalry.</p>');
+ box.innerHTML = `<p class="pickh">Squabble with who?</p>` + opts.map(r => `<button class="item" data-start="${r.id}"><i class="sw ${r.practice ? 'ring' : 'court'}"></i><div><b>${r.practice ? 'Practice v. ' + esc(BOT_NAME) : 'You v. ' + esc(nm(otherOf(r)))}</b><span>${r.practice ? 'Just for fun, stays on this phone' : 'Your docket'}</span></div></button>`).join('')
+  + (live.length ? '' : '<p class="note" style="text-align:left">Invite someone below to open a real docket.</p>');
  box.style.display = 'block';
 };
 $('pickRival').onclick = e => { const b = e.target.closest('[data-start]'); if (b) startWith(b.dataset.start); };
@@ -538,13 +538,13 @@ $('homeBack').onclick = () => { curRiv = null; renderRivals(); go('rivals'); };
 function renderHome() {
  const r = riv(); if (!r) { renderRivals(); return go('rivals'); }
  const p = partner();
- $('duo').textContent = `${nm(me.id)} vs ${nm(p)}`;
+ $('duo').textContent = `${nm(me.id)} v. ${nm(p)}`;
  const blk = r.blocked_by;
  $('newSq').disabled = !p || !!blk;
  $('blockNote').hidden = !blk;
  if (blk) $('blockNote').innerHTML = blk === me.id
   ? `<b>You blocked ${esc(nm(p))}</b>No new squabbles or appeals, and open cases are frozen. <button class="link" id="unblockBtn" style="min-height:0;padding:0">Unblock</button>`
-  : `<b>Rivalry closed</b>This rivalry isn't taking new squabbles. Old case files are still here to look back on.`;
+  : `<b>Docket closed</b>This docket isn't taking new squabbles. Old case files are still here to look back on.`;
  $('blockBtn').hidden = !!r.practice || !p || !!blk;
  $('blockBtn').textContent = `Block ${nm(p)}`;
  const st = rivalStats(curRiv);
@@ -556,7 +556,7 @@ function renderHome() {
  const sec = (title, list, empty) => `<div class="sec">${title}</div>` + (list.length ? list.map(item).join('') : `<p class="empty">${empty}</p>`);
  const docket = groups.hot.concat(groups.wait);
  const badge = groups.hot.length ? ` <span class="dk">${groups.hot.length} need${groups.hot.length === 1 ? 's' : ''} you</span>` : '';
- $('lists').innerHTML = `<div class="sec">Your docket${badge}</div>` + (docket.length ? docket.map(item).join('') : `<p class="empty">Your docket is clear. Start a squabble!</p>`)
+ $('lists').innerHTML = `<div class="sec">On the bench${badge}</div>` + (docket.length ? docket.map(item).join('') : `<p class="empty">Nothing on the bench. Start a squabble!</p>`)
   + (groups.done.length ? sec('Closed cases', showAllSettled ? groups.done : groups.done.slice(0, 5), '')
      + (groups.done.length > 5 ? `<button class="btn ghost" id="toggleSettled" style="width:100%">${showAllSettled ? 'Show fewer' : `Show all ${groups.done.length} closed cases`}</button>` : '') : '');
  $('myAppeals').textContent = r.practice ? `${BOT_NAME} is a bot rival: he plays random moves, and his cases stay on this phone. Appeals left: ${appealsLeft(me.id)} of ${APPEALS_PER_MONTH}` : `Your appeals left this month: ${appealsLeft(me.id)} of ${APPEALS_PER_MONTH}`;
@@ -582,7 +582,7 @@ async function setBlock(rid, on) {
 }
 $('blockBtn').onclick = async () => {
  const n = nm(partner());
- if (!await ask(`Block ${n}?`, `${n} won't be able to send you squabbles or appeals, and open cases freeze. They won't get a notice, but they'll see the rivalry is closed. Your old case files stay, and you can unblock anytime.`, `Block ${n}`)) return;
+ if (!await ask(`Block ${n}?`, `${n} won't be able to send you squabbles or appeals, and open cases freeze. They won't get a notice, but they'll see the docket is closed. Your old case files stay, and you can unblock anytime.`, `Block ${n}`)) return;
  if (await setBlock(curRiv, true)) { toast(`${n} is blocked.`); renderHome(); }
 };
 $('blockNote').onclick = async e => {
@@ -625,8 +625,8 @@ $('repSend').onclick = async () => {
 };
 $('leaveHouse').onclick = async () => {
  const h = house(); if (!h) return;
- if (h.id === PH) return toast('The Practice House stays. It only lives on this phone.');
- if (!await ask(`Leave ${h.name}?`, `You'll stop seeing its group cases and standings. Someone can send you a new invite link if you want back in.`, 'Leave household')) return;
+ if (h.id === PH) return toast('The Practice Court stays. It only lives on this phone.');
+ if (!await ask(`Leave ${h.name}?`, `You'll stop seeing its group cases and standings. Someone can send you a new invite link if you want back in.`, 'Leave court')) return;
  const {error} = await sb.from('household_members').delete().eq('household', h.id).eq('member', me.id);
  if (error) return toast(error.message);
  houses = houses.filter(x => x.id !== h.id); rows = rows.filter(x => x.household !== h.id); curHouse = null;
@@ -879,7 +879,7 @@ function renderContract(d, mode) {
   $('cBack').onclick = toHome;
  } else if (mode === 'frozen') {
   a.className = 'acts';
-  a.innerHTML = `<div class="wait">${JD.svg(judgeOf(d))}This case is frozen because the rivalry was ${riv()?.blocked_by === me.id ? 'blocked by you' : 'closed'}.</div><button class="btn ghost" id="aHome">Back to squabbles</button>`;
+  a.innerHTML = `<div class="wait">${JD.svg(judgeOf(d))}This case is frozen because the docket was ${riv()?.blocked_by === me.id ? 'blocked by you' : 'closed'}.</div><button class="btn ghost" id="aHome">Back to squabbles</button>`;
   $('aHome').onclick = toHome; $('padBox').style.display = 'none';
  } else if (mode === 'waiting') {
   a.className = 'acts';
@@ -936,7 +936,7 @@ async function sendAuthor() {
    row = await insertRow(d);
    if (!row) return;
    cur = row.id; pending = null; SFX.stamp(); SFX.paper();
-   $('sentMsg').textContent = 'Group case filed'; $('sentSub').textContent = `Everyone in ${houses.find(h => h.id === d.house)?.name || 'the household'} can sign and play.`;
+   $('sentMsg').textContent = 'Group case filed'; $('sentSub').textContent = `Everyone in ${houses.find(h => h.id === d.house)?.name || 'the court'} can sign and play.`;
    go('sent'); await wait(1600); return openSquabble(cur);
   }
   if (k === 'new') {
@@ -1324,14 +1324,14 @@ function houseStats(h) {
 function houseTitles(h, st) {
  const t = {}, m = h.members.filter(p => st[p].played > 0); if (!m.length) return t;
  const add = (p, x) => (t[p] = t[p] || []).push(x);
- const top = Math.max(...m.map(p => st[p].wins)); if (top > 0) m.filter(p => st[p].wins === top).forEach(p => add(p, 'Household Champ'));
+ const top = Math.max(...m.map(p => st[p].wins)); if (top > 0) m.filter(p => st[p].wins === top).forEach(p => add(p, 'Chief Justice'));
  const dish = Math.max(...m.map(p => st[p].lasts)); if (dish > 0) m.filter(p => st[p].lasts === dish).forEach(p => add(p, 'On Dish Duty'));
  m.filter(p => st[p].played >= 3 && st[p].lasts === 0).forEach(p => add(p, 'Chore Dodger'));
  return t;
 }
 function renderHouseList() {
  $('houseList').innerHTML = houses.map(h => {
-  const st = houseStats(h), titles = houseTitles(h, st), champ = h.members.find(p => (titles[p] || []).includes('Household Champ'));
+  const st = houseStats(h), titles = houseTitles(h, st), champ = h.members.find(p => (titles[p] || []).includes('Chief Justice'));
   const hot = houseRows(h.id).filter(x => statusOf(x.data).hot).length;
   return `<button class="item${hot ? ' hot' : ''}" data-h="${esc(h.id)}"><i class="sw ring"></i><div><b>${esc(h.name)}${h.practice ? ' <small style="opacity:.7">(bots)</small>' : ''}</b><span>${h.members.length} members${hot ? ` · ${hot} need${hot === 1 ? 's' : ''} you` : ''}${champ ? ` · 👑 ${esc(nm(champ))}` : ''}</span></div></button>`;
  }).join('');
@@ -1340,10 +1340,10 @@ $('houseList').onclick = e => { const b = e.target.closest('[data-h]'); if (b) o
 $('houseBtn').onclick = () => { $('newHouse').hidden = false; $('houseBtn').hidden = true; $('houseName').focus(); };
 $('houseCreate').onclick = async () => {
  const name = $('houseName').value.trim(); $('houseErr').textContent = '';
- if (!name) { $('houseErr').textContent = 'Give your household a name.'; return; }
+ if (!name) { $('houseErr').textContent = 'Give your court a name.'; return; }
  const code = newCode();
  const {data: h, error} = await sb.from('households').insert({name, owner: me.id, invite_code: code}).select().single();
- if (error) { $('houseErr').textContent = /does not exist|schema cache|relation/i.test(error.message) ? 'Households need one more database step. Ask Claude for the households SQL.' : error.message; return; }
+ if (error) { $('houseErr').textContent = /does not exist|schema cache|relation/i.test(error.message) ? 'Courts need one more database step. Ask Claude for the households SQL.' : error.message; return; }
  const {error: e2} = await sb.from('household_members').insert({household: h.id, member: me.id});
  if (e2) { $('houseErr').textContent = e2.message; return; }
  $('houseName').value = ''; $('newHouse').hidden = true; $('houseBtn').hidden = false;
@@ -1357,13 +1357,13 @@ function renderHouse() {
  const st = houseStats(h), titles = houseTitles(h, st);
  const order = [...h.members].sort((a, b) => st[b].wins - st[a].wins || st[a].lasts - st[b].lasts || nm(a).localeCompare(nm(b)));
  const any = order.some(p => st[p].played);
- $('houseBoard').innerHTML = `<div class="sec" style="margin-top:4px">Household standings</div><table class="lb"><thead><tr><th>#</th><th>Member</th><th>Wins</th><th>Last place</th><th>Played</th></tr></thead><tbody>`
+ $('houseBoard').innerHTML = `<div class="sec" style="margin-top:4px">Court standings</div><table class="lb"><thead><tr><th>#</th><th>Member</th><th>Wins</th><th>Last place</th><th>Played</th></tr></thead><tbody>`
   + order.map((p, i) => `<tr${p === me.id ? ' class="me"' : ''}><td class="rk">${any ? (i === 0 && st[p].wins ? '👑' : i + 1) : '–'}</td><td>${esc(nm(p))}${(titles[p] || []).map(t => `<span class="ttl">${esc(t)}</span>`).join('')}</td><td>${st[p].wins}</td><td>${st[p].lasts}</td><td>${st[p].played}</td></tr>`).join('')
   + `</tbody></table>` + (any ? '' : '<p class="note" style="margin-top:-6px">No group cases yet. Tap "Everybody plays" to start one.</p>');
  const list = houseRows(h.id), active = list.filter(x => x.data.phase === 'match'), done = list.filter(x => x.data.phase !== 'match');
  const hot = active.filter(x => statusOf(x.data).hot), docket = hot.concat(active.filter(x => !hot.includes(x)));
- $('houseLists').innerHTML = `<div class="sec">Household docket${hot.length ? ` <span class="dk">${hot.length} need${hot.length === 1 ? 's' : ''} you</span>` : ''}</div>`
-  + (docket.length ? docket.map(x => groupCard(x)).join('') : '<p class="empty">Nothing on the docket.</p>')
+ $('houseLists').innerHTML = `<div class="sec">On the bench${hot.length ? ` <span class="dk">${hot.length} need${hot.length === 1 ? 's' : ''} you</span>` : ''}</div>`
+  + (docket.length ? docket.map(x => groupCard(x)).join('') : '<p class="empty">Nothing on the bench.</p>')
   + (done.length ? `<div class="sec">Closed cases</div>` + done.slice(0, 5).map(x => groupCard(x)).join('') : '');
  $('memberList').innerHTML = h.members.map(p => `<div class="mem"><span class="av" style="background:${avColor(h, p)}">${esc(nm(p)[0] || '?')}</span><b>${esc(nm(p))}${p === h.owner ? ' <small style="opacity:.6">(owner)</small>' : ''}</b>${p !== me.id ? `<button class="link" data-ch="${esc(p)}">Challenge 1-on-1</button>` : '<small style="opacity:.6">you</small>'}</div>`).join('');
  $('houseInvite').hidden = !!h.practice;
@@ -1426,10 +1426,10 @@ function ffaDocHTML(d) {
  const sigs = d.players.map(p => `<div><div class="cf-sig">${d.sig?.[p] ? `<img alt="${esc(nm(p))}'s signature" src="${d.sig[p]}">` : ''}</div><span>${esc(nm(p))}</span></div>`).join('');
  const how = {qd:'one shot each, fastest wins', bar:'one shot each, closest to center wins', tap:'one go each, most taps wins', mem:'one go each, longest pattern wins', egg:'one egg each, most points wins', card:'one card each, highest wins'}[d.game];
  return `<div class="cf-tab">GROUP CASE</div><div class="cf-sheet">${CLIP}${stamp}
-  <div class="cf-no">CASE #${esc(d.no)} · ${esc(h.name || 'Household')}</div><div class="ffa-list">${chips}</div>
+  <div class="cf-no">CASE #${esc(d.no)} · ${esc(h.name || 'Court')}</div><div class="ffa-list">${chips}</div>
   <dl class="cf-f"><dt>The dispute</dt><dd>${esc(d.q)}</dd><dt>The trial</dt><dd>${gameName(d.game)} · ${how}</dd></dl>
   ${ffaOutcomeHTML(d)}
-  <div class="cf-foot"><div class="cf-fine">Everyone plays once, on their own time. Ties go to whoever played first. Group rulings are final. Just for fun, not legally binding.</div><div class="cf-sticky">${JD.svg('right')}<div><b>Presiding</b>Judge I.M. Wright<i>"Order in the house!"</i></div></div></div>
+  <div class="cf-foot"><div class="cf-fine">Everyone plays once, on their own time. Ties go to whoever played first. Group rulings are final. Just for fun, not legally binding.</div><div class="cf-sticky">${JD.svg('right')}<div><b>Presiding</b>Judge I.M. Wright<i>"Order in the court!"</i></div></div></div>
   <div class="cf-sigs" style="grid-template-columns:repeat(2,minmax(0,1fr))">${sigs}</div></div>`;
 }
 function openGroupCase(r) {
@@ -1606,7 +1606,7 @@ $('profSave').onclick = async () => {
  const n = $('profName').value.trim(); if (!n) { toast('Your name can’t be blank.'); return; }
  const {error} = await sb.from('profiles').update({name: n}).eq('id', me.id);
  if (error) return toast('Could not save: ' + error.message);
- me.name = n; renderProfile(); toast('Name saved. Your rivals will see it next time they open the app.');
+ me.name = n; renderProfile(); toast('Name saved. Everyone you squabble with will see it next time they open the app.');
 };
 $('clearPractice').onclick = () => {
  const b = $('clearPractice');

@@ -77,17 +77,18 @@
   <button class="btn ghost" id="practiceBtn" hidden>Practice</button>
   <div id="needsYou"></div>
   <div id="pins"></div>
-  <div class="sec">Your rivalries</div>
+  <div class="sec">Your dockets</div>
   <div id="rivalList"></div>
-  <div class="sec">Your households</div>
+  <div class="sec">Your courts</div>
   <div id="houseList"></div>
   <div class="card" id="newHouse" hidden>
-   <label class="l" for="houseName">Household name</label>
-   <input type="text" id="houseName" maxlength="30" placeholder="The Watts House">
-   <button class="btn red" id="houseCreate" style="width:100%;margin-top:10px">Create household</button>
+   <label class="l" for="houseName">Name your court</label>
+   <input type="text" id="houseName" maxlength="30" placeholder="Watts District Court">
+   <button class="btn red" id="houseCreate" style="width:100%;margin-top:10px">Open the court</button>
+   <p class="note" style="text-align:left;margin:8px 0 0">Families, roommates, friend groups: name it whatever you like.</p>
    <p class="err" id="houseErr"></p>
   </div>
-  <button class="btn ghost" id="houseBtn" style="width:100%;margin-bottom:12px">Create a household</button>
+  <button class="btn ghost" id="houseBtn" style="width:100%;margin-bottom:12px">Start a court</button>
   <button class="btn teal" id="inviteBtn" style="width:100%">Invite someone</button>
   <div class="card" id="invite" style="display:none;margin-top:12px">
    <label class="l">Invite link ready</label>
@@ -109,7 +110,7 @@
 <!-- Home -->
 <section data-s="home">
  <div class="wrap">
-  <div class="top"><button class="back" id="homeBack" aria-label="All rivalries">‹</button><h2 id="duo">Rivalry</h2></div>
+  <div class="top"><button class="back" id="homeBack" aria-label="All dockets">‹</button><h2 id="duo">Docket</h2></div>
   <div id="scoreboard"></div>
   <div class="blockNote" id="blockNote" hidden></div>
   <button class="btn red big" id="newSq">Start a squabble</button>
@@ -125,7 +126,7 @@
 <!-- Household -->
 <section data-s="house">
  <div class="wrap">
-  <div class="top"><button class="back" id="houseBack" aria-label="Back">‹</button><h2 id="houseTitle">Household</h2></div>
+  <div class="top"><button class="back" id="houseBack" aria-label="Back">‹</button><h2 id="houseTitle">Court</h2></div>
   <div id="houseBoard"></div>
   <button class="btn red big" id="ffaBtn">Everybody plays</button>
   <p class="note" style="margin-top:4px">One shot each at Quick Draw or Stop the Bar. Last place gets squashed.</p>
@@ -133,12 +134,12 @@
   <div class="sec">Members</div>
   <div id="memberList"></div>
   <div class="card" id="houseInvite" style="margin-top:12px">
-   <label class="l">Add family or roommates</label>
-   <p style="margin:0 0 10px">Everyone who opens this link joins the household (up to 8 people).</p>
-   <button class="btn teal" id="houseCopy" style="width:100%">Copy household invite link</button>
+   <label class="l">Add family or friends</label>
+   <p style="margin:0 0 10px">Everyone who opens this link joins this court (up to 8 people).</p>
+   <button class="btn teal" id="houseCopy" style="width:100%">Copy court invite link</button>
    <p class="note" id="houseLink" style="word-break:break-all;text-align:left"></p>
   </div>
-  <button class="link" id="leaveHouse" style="display:block;margin:14px auto 0">Leave this household</button>
+  <button class="link" id="leaveHouse" style="display:block;margin:14px auto 0">Leave this court</button>
  </div>
 </section>
 
@@ -162,7 +163,7 @@
    <h3>We're not responsible for the stakes</h3>
    <p>Squabble Squasher only keeps score. The people playing are responsible for what they agree to and whether they follow through. The app and its makers aren't responsible for any stake, promise, or outcome between players.</p>
    <h3>If something feels off</h3>
-   <p>Tap <b>Report this case</b> on any case file, block the person from your rivalry page, or leave a household. You can always just walk away from the game. If you're ever in danger, contact local emergency services.</p>
+   <p>Tap <b>Report this case</b> on any case file, block the person from your docket page, or leave a court. You can always just walk away from the game. If you're ever in danger, contact local emergency services.</p>
    <p class="note" style="text-align:left">This is a plain-language summary, not full legal terms. Official Terms of Service and a Privacy Policy will be added before public release.</p>
   </div>
   <button class="btn red" id="aboutOk" style="width:100%" hidden>Got it, let's play</button>
@@ -185,7 +186,7 @@
    <div class="setRow"><span>Sound effects</span><button class="tgl" id="setSound" role="switch"></button></div>
    <div class="setRow"><span>Default game for new cases</span><select id="setGame"></select></div>
    <div class="setRow"><span>Ask before closing the app</span><button class="tgl" id="setExit" role="switch"></button></div>
-   <p class="note" style="text-align:left;margin-top:8px">Coming soon: avatars, notifications, and per-rivalry rules.</p>
+   <p class="note" style="text-align:left;margin-top:8px">Coming soon: avatars, notifications, and per-docket rules.</p>
   </div>
   <div class="card">
    <label class="l">Account</label>
