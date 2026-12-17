@@ -576,7 +576,7 @@ function caseCard(x, withVs) {
  else if (s.hot) { kind = 'hot'; stamp = 'YOUR MOVE'; }
  else { kind = 'wait'; stamp = 'PENDING'; }
  const sc = score(d), op = d.players.find(p => p !== me.id), r = rivals.find(v => v.id === x.rivalry);
- const tally = (d.phase === 'verdict' || d.phase === 'match') ? ` · ${sc[me.id]}–${sc[op]}` : '';
+ const tally = d.phase === 'verdict' ? ` · ${sc[me.id]}–${sc[op]}` : '';
  const extra = d.phase === 'verdict' && d.result.stamp !== 'VERDICT' ? ` · ${d.result.stamp.toLowerCase()}` : '';
  const detail = d.phase === 'verdict' ? `${d.result.wp === me.id ? 'You won' : esc(nm(d.result.wp)) + ' won'}${extra}` : esc(s.t);
  return `<button class="case ${kind}" data-id="${x.id}"><span class="ctab">#${esc(d.no)}</span>
