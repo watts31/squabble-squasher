@@ -531,32 +531,41 @@ function previewData() {
 }
 
 /* ---------- contract ---------- */
-function benchHTML(d) { const k = judgeOf(d), j = JD.list[k];
- return `<div class="bench">${JD.svg(k)}<div><b>Presiding: ${esc(j.name)}</b><span>“${esc(j.open)}”</span></div></div>`; }
+const CLIP = '<svg class="cf-clip" viewBox="0 0 26 60" aria-hidden="true"><path d="M8 52V12a5 5 0 0 1 10 0v36a9 9 0 0 1-18 0V18" fill="none" stroke="#8a8f98" stroke-width="4" stroke-linecap="round"/></svg>';
+function outcome(d, w, l) {
+ const W = esc(nm(w)), L = esc(nm(l));
+ return {winner_picks:`${W} makes the call`, loser_picks:`${L} has to decide`, loser_does:`${L} does it`,
+  veto:`${L} offers 3 options, ${W} picks one`, custom:`${L} owes: ${esc(d.custom)}`}[d.stake];
+}
 function docHTML(d) {
  const a = d.author, b = d.players.find(x => x !== a);
- const sigCell = p => `<div><div class="sig">${d.sig?.[p] ? `<img alt="${esc(nm(p))}'s signature" src="${d.sig[p]}">` : ''}</div><div class="sigName">${esc(nm(p))}</div></div>`;
- const cn = d.counter ? ` · counter-offer ${d.counter}` : '';
+ const n = Object.keys(d.sig || {}).length;
+ const stamp = n >= 2 ? '<div class="cf-stamp ok">APPROVED</div>' : n === 1 ? '<div class="cf-stamp">FILED</div>' : '';
+ const sig = (p, role) => `<div><div class="cf-sig">${d.sig?.[p] ? `<img alt="${esc(nm(p))}'s signature" src="${d.sig[p]}">` : ''}</div><span>${role} · ${esc(nm(p))}</span></div>`;
+ const cn = d.counter ? ` · REVISION ${d.counter}` : '';
+ const trial = `${gameName(d.game)} · best of 3`;
  if (d.mode === 'appeal') {
   const by = d.appeal.by, ow = d.origWinner;
-  return benchHTML(d) + `<h3>Notice of Appeal</h3><div class="no">Re: Contract No. ${d.no}${cn}</div>
-  <p>In the matter of <b>“${esc(d.q)}”</b>, <b>${esc(nm(ow))}</b> was declared the winner and the following verdict was entered: <i>${esc(vt(d, ow, by))}</i></p>
-  <p>The appellant, <b>${esc(nm(by))}</b>, hereby appeals and requests a rematch of <b>${gameName(d.game)}</b>, double or nothing.</p>
-  <p>If the appeal succeeds, the verdict is overturned and <b>${esc(nm(ow))}</b> becomes bound by the original terms.</p>
-  <p>If the appeal fails, the verdict stands and <b>${esc(nm(by))}</b> shall also: <b>${esc(d.appeal.penalty)}</b>.</p>
-  <div class="fine">Fine print: One appeal per verdict. No appealing the appeal. Sore losers will be noted.</div>
-  <div class="sigs">${sigCell(a)}${sigCell(b)}</div>`;
+  return `<div class="cf-tab">APPEAL</div><div class="cf-sheet cf-appeal">${CLIP}${stamp}
+   <div class="cf-head"><div><div class="cf-no">CASE #${d.no}-A${cn}</div><div class="cf-vs">${esc(nm(by))} <i>v.</i> ${esc(nm(ow))}</div></div>${JD.svg('right')}</div>
+   <div class="cf-judge">Presiding: Judge I.M. Wright</div>
+   <dl class="cf-f"><dt>The dispute</dt><dd>${esc(d.q)}</dd><dt>Original verdict</dt><dd>${esc(nm(ow))} won. ${outcome(d, ow, by)}.</dd><dt>The rematch</dt><dd>${trial} · double or nothing</dd></dl>
+   <div class="cf-out"><div><span>If ${esc(nm(by))} wins the appeal</span><b>Verdict flips: ${outcome(d, by, ow)}</b></div>
+   <div><span>If ${esc(nm(ow))} wins again</span><b>Verdict stands, and ${esc(nm(by))} also has to: ${esc(d.appeal.penalty)}</b></div></div>
+   <div class="cf-fine">One appeal per verdict. No appealing the appeal. Sore losers will be noted.</div>
+   <div class="cf-sigs">${sig(by, 'Appellant')}${sig(ow, 'Respondent')}</div></div>`;
  }
- const terms = d.stake === 'custom' ? 'The parties agree to the following terms: ' + esc(d.custom) + '.' : CLAUSE[d.stake];
- return benchHTML(d) + `<h3>Official Squabble Contract</h3><div class="no">No. ${d.no}${cn}</div>
- <p>The party of the first part, <b>${esc(nm(a))}</b>, and the party of the second part, <b>${esc(nm(b))}</b>, being unable to agree on <b>“${esc(d.q)}”</b>, hereby agree to settle the matter by a game of <b>${gameName(d.game)}</b>.</p>
- <p>${terms}</p><p>The result shall be final and binding upon both parties.</p>
- <div class="fine">Fine print: No take-backs. No sulking. Appeals are limited to ${APPEALS_PER_MONTH} per month.</div>
- <div class="sigs">${sigCell(a)}${sigCell(b)}</div>`;
+ return `<div class="cf-tab">CASE FILE</div><div class="cf-sheet">${CLIP}${stamp}
+  <div class="cf-head"><div><div class="cf-no">CASE #${d.no}${cn}</div><div class="cf-vs">${esc(nm(a))} <i>v.</i> ${esc(nm(b))}</div></div>${JD.svg('right')}</div>
+  <div class="cf-judge">Presiding: Judge I.M. Wright</div>
+  <dl class="cf-f"><dt>The dispute</dt><dd>${esc(d.q)}</dd><dt>The trial</dt><dd>${trial}</dd></dl>
+  <div class="cf-out"><div><span>If ${esc(nm(a))} wins</span><b>${outcome(d, a, b)}</b></div><div><span>If ${esc(nm(b))} wins</span><b>${outcome(d, b, a)}</b></div></div>
+  <div class="cf-fine">The ruling is final. No take-backs. No sulking. Appeals: ${APPEALS_PER_MONTH} per month.</div>
+  <div class="cf-sigs">${sig(a, 'Plaintiff')}${sig(b, 'Defendant')}</div></div>`;
 }
 function renderContract(d, mode) {
  const ap = d.mode === 'appeal';
- $('cTitle').textContent = ap ? 'Appeal' : 'Contract';
+ $('cTitle').textContent = ap ? 'Notice of appeal' : 'Case file';
  $('paperBody').innerHTML = docHTML(d);
  $('paper').classList.toggle('sealed', Object.keys(d.sig || {}).length > 0);
  $('padBox').style.display = mode === 'waiting' ? 'none' : 'block';
@@ -569,7 +578,7 @@ function renderContract(d, mode) {
   $('aHome').onclick = toHome;
  } else if (mode === 'author') {
   a.className = 'acts';
-  a.innerHTML = `<button class="btn red" id="aSend">${pending.kind === 'new' ? 'Sign, seal and send' : ap && pending.kind === 'appeal' ? 'Sign and file appeal' : 'Sign and send counter-offer'}</button>`;
+  a.innerHTML = `<button class="btn red" id="aSend">${pending.kind === 'new' ? 'Sign and file' : ap && pending.kind === 'appeal' ? 'Sign and file appeal' : 'Sign and send revision'}</button>`;
   $('aSend').onclick = sendAuthor;
  } else {
   const isWinner = ap && me.id === d.origWinner;
@@ -612,7 +621,7 @@ async function sendAuthor() {
   if (!row) return;
   cur = row.id; pending = null;
   const ap = row.data.mode === 'appeal';
-  $('sentMsg').textContent = ap ? (k === 'appeal' ? 'Appeal filed' : 'Counter-offer sent') : (k === 'new' ? 'Sealed and sent' : 'Counter-offer sent');
+  $('sentMsg').textContent = ap ? (k === 'appeal' ? 'Appeal filed' : 'Revision sent') : (k === 'new' ? 'Case filed' : 'Revision sent');
   $('sentSub').textContent = `On its way to ${nm(row.data.reviewer)}…`;
   SFX.stamp(); SFX.paper(); go('sent'); await wait(1800); openSquabble(cur);
  } finally { sending = false; }
