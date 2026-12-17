@@ -214,3 +214,22 @@ button img,button svg,.item svg{pointer-events:none}
 .wait .jimg{width:120px;margin:0 auto 6px}
 
 [hidden]{display:none!important}
+
+/* gavel: only visible while it swings down onto the loser */
+.gavelFx{position:absolute;left:50%;bottom:calc(8% + 34px);width:64px;margin-left:-32px;z-index:3;transform-origin:50% 96%;opacity:0;pointer-events:none}
+.gavelFx svg,.gavelFx img{display:block;width:100%;height:auto}
+.gavelFx.left{animation:swingL 1.05s cubic-bezier(.45,0,.4,1) forwards}
+.gavelFx.right{animation:swingR 1.05s cubic-bezier(.45,0,.4,1) forwards}
+@keyframes swingL{0%{opacity:0;transform:translateY(-30px) scale(.5)}14%{opacity:1;transform:translateY(0) scale(1) rotate(0)}38%{transform:rotate(28deg)}62%{transform:rotate(-94deg)}70%{transform:rotate(-82deg)}78%{transform:rotate(-94deg)}88%{opacity:1;transform:rotate(-94deg)}100%{opacity:0;transform:rotate(-94deg) translateY(-8px)}}
+@keyframes swingR{0%{opacity:0;transform:translateY(-30px) scale(.5)}14%{opacity:1;transform:translateY(0) scale(1) rotate(0)}38%{transform:rotate(-28deg)}62%{transform:rotate(94deg)}70%{transform:rotate(82deg)}78%{transform:rotate(94deg)}88%{opacity:1;transform:rotate(94deg)}100%{opacity:0;transform:rotate(94deg) translateY(-8px)}}
+.hand.flat{transition:transform .1s ease-in .62s}
+.impact{position:absolute;bottom:calc(8% + 10px);width:120px;height:120px;margin-left:-60px;z-index:2;opacity:0;pointer-events:none;background:radial-gradient(circle,#fff6c9 0 18%,#ffc93c 19% 34%,transparent 35%),conic-gradient(from 0deg,#ffc93c 0 8%,transparent 8% 12%,#ffc93c 12% 20%,transparent 20% 25%,#ffc93c 25% 33%,transparent 33% 37%,#ffc93c 37% 45%,transparent 45% 50%,#ffc93c 50% 58%,transparent 58% 62%,#ffc93c 62% 70%,transparent 70% 75%,#ffc93c 75% 83%,transparent 83% 87%,#ffc93c 87% 95%,transparent 95%);border-radius:50%;-webkit-mask:radial-gradient(circle,#000 62%,transparent 63%);mask:radial-gradient(circle,#000 62%,transparent 63%)}
+.impact.go{animation:burst .45s ease-out forwards}
+@keyframes burst{0%{opacity:1;transform:scale(.3)}60%{opacity:1;transform:scale(1.15)}100%{opacity:0;transform:scale(1.35)}}
+.scene.shake{animation:shk .3s linear}
+@keyframes shk{20%{transform:translate(-5px,3px)}40%{transform:translate(5px,-3px)}60%{transform:translate(-3px,2px)}80%{transform:translate(3px,-1px)}}
+/* judge bangs the gavel at the end of the match */
+.stageJudge.bang{animation:jbang .9s ease-in-out}
+@keyframes jbang{0%{transform:translateX(-50%)}25%{transform:translateX(-50%) translateY(-10%) rotate(-4deg) scale(1.05)}45%{transform:translateX(-50%) translateY(4%) rotate(2deg) scale(1.08,.92)}60%{transform:translateX(-50%) translateY(-6%) rotate(-3deg)}78%{transform:translateX(-50%) translateY(4%) scale(1.08,.92)}100%{transform:translateX(-50%)}}
+.vj .jimg.knock{animation:knock .6s ease-in-out .35s}
+@keyframes knock{30%{transform:translateY(-6px) rotate(-4deg)}50%{transform:translateY(3px) scale(1.06,.94)}70%{transform:translateY(-4px)}}

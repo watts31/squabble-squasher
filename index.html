@@ -90,6 +90,7 @@
   </details>
   <div class="foot">
    <div id="installTip"></div>
+   <button class="link" id="soundBtn">Sound: on</button>
    <button class="link" id="signOut">Sign out</button>
   </div>
  </div>
@@ -181,9 +182,11 @@
    <div class="topic" id="topic"></div>
    <div id="mJudge"></div>
    <div class="arena">
-    <div style="position:relative"><svg class="mallet" id="malYou" viewBox="0 0 120 120" aria-hidden="true"><rect x="69" y="42" width="13" height="74" rx="5" fill="#b9793f" stroke="#1e1b2e" stroke-width="4"/><rect x="22" y="12" width="96" height="40" rx="10" fill="#7a4a22" stroke="#1e1b2e" stroke-width="5"/><rect x="16" y="17" width="12" height="30" rx="3" fill="#e0b52b" stroke="#1e1b2e" stroke-width="3"/><rect x="112" y="17" width="12" height="30" rx="3" fill="#e0b52b" stroke="#1e1b2e" stroke-width="3"/></svg><div class="hand you" id="hYou">✊</div></div>
-    <div style="position:relative"><svg class="mallet" id="malThem" viewBox="0 0 120 120" aria-hidden="true"><rect x="69" y="42" width="13" height="74" rx="5" fill="#b9793f" stroke="#1e1b2e" stroke-width="4"/><rect x="22" y="12" width="96" height="40" rx="10" fill="#7a4a22" stroke="#1e1b2e" stroke-width="5"/><rect x="16" y="17" width="12" height="30" rx="3" fill="#e0b52b" stroke="#1e1b2e" stroke-width="3"/><rect x="112" y="17" width="12" height="30" rx="3" fill="#e0b52b" stroke="#1e1b2e" stroke-width="3"/></svg><div class="hand them" id="hThem">✊</div></div>
+    <div style="position:relative"><div class="hand you" id="hYou">✊</div></div>
+    <div style="position:relative"><div class="hand them" id="hThem">✊</div></div>
    </div>
+   <div class="gavelFx" id="gavelFx" aria-hidden="true"><svg viewBox="0 0 80 124"><rect x="34" y="30" width="12" height="90" rx="5" fill="#b9793f" stroke="#1e1b2e" stroke-width="4"/><circle cx="40" cy="118" r="7" fill="#8a5a2c" stroke="#1e1b2e" stroke-width="3"/><rect x="6" y="4" width="68" height="34" rx="9" fill="#7a4a22" stroke="#1e1b2e" stroke-width="4"/><rect x="2" y="8" width="11" height="26" rx="3" fill="#e0b52b" stroke="#1e1b2e" stroke-width="3"/><rect x="67" y="8" width="11" height="26" rx="3" fill="#e0b52b" stroke="#1e1b2e" stroke-width="3"/><rect x="18" y="10" width="44" height="6" rx="3" fill="#fff" opacity=".35"/></svg></div>
+   <div class="impact" id="impact" aria-hidden="true"></div>
    <div class="call" id="call"></div>
   </div>
   <div class="picks">

@@ -62,6 +62,33 @@ function go(s) {
 }
 let toastT;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => t.style.display = 'none', 3200); }
+/* ---------- placeholder sounds (synthesized, no files) ---------- */
+const SFX = (() => {
+ let ctx = null, on = LS.get('ss_sound', true);
+ const ac = () => { if (!ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; ctx = new C(); } if (ctx.state === 'suspended') ctx.resume(); return ctx; };
+ addEventListener('pointerdown', () => { if (on) ac(); }, {once: true});
+ function noise(c, dur) { const b = c.createBuffer(1, c.sampleRate * dur, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = c.createBufferSource(); s.buffer = b; return s; }
+ function env(c, g, t, a, peak, dur) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); }
+ function tone(type, f0, f1, dur, vol = .3, delay = 0) { const c = ac(); if (!c) return; const t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + dur); env(c, g, t, .005, vol, dur); o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + .02); }
+ function hiss(dur, f0, f1, vol = .25, q = 1, delay = 0, type = 'bandpass') { const c = ac(); if (!c) return; const t = c.currentTime + delay, n = noise(c, dur), f = c.createBiquadFilter(), g = c.createGain();
+  f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur); env(c, g, t, dur * .3, vol, dur); n.connect(f).connect(g).connect(c.destination); n.start(t); n.stop(t + dur); }
+ const S = {
+  tick: () => tone('square', 880, 0, .06, .08),
+  whoosh: () => hiss(.35, 400, 2400, .22, .8),
+  bonk: (d = 0) => { tone('sine', 160, 45, .28, .55, d); hiss(.08, 3000, 800, .2, .5, d, 'lowpass'); },
+  squish: (d = 0) => { hiss(.22, 1800, 200, .3, 2, d, 'lowpass'); tone('sine', 300, 90, .18, .15, d); },
+  knock: (d = 0) => { tone('triangle', 220, 120, .12, .4, d); hiss(.05, 2500, 1200, .18, 1, d); },
+  stamp: (d = 0) => { tone('sine', 110, 50, .22, .45, d); hiss(.1, 1200, 300, .25, .7, d, 'lowpass'); },
+  boing: () => { tone('sine', 300, 600, .12, .2); tone('sine', 600, 250, .2, .2, .12); },
+  win: () => { [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, 0, .18, .18, i * .1)); },
+  paper: () => hiss(.4, 3000, 6000, .12, .4, 0, 'highpass'),
+ };
+ const api = {};
+ for (const k in S) api[k] = (...a) => { if (on) try { S[k](...a); } catch {} };
+ api.isOn = () => on; api.toggle = () => { on = !on; LS.set('ss_sound', on); if (on) { ac(); S.knock(); } return on; };
+ return api;
+})();
 const riv = () => rivals.find(r => r.id === curRiv) || null;
 const otherOf = r => r ? (r.player_a === me.id ? r.player_b : r.player_a) : null;
 const partner = () => otherOf(riv());
@@ -417,6 +444,8 @@ $('codeGo').onclick = async () => {
  if (code.length < 6) { $('codeErr').textContent = 'Codes are 8 characters.'; return; }
  if (await acceptInvite(code)) $('codeIn').value = '';
 };
+$('soundBtn').textContent = 'Sound: ' + (SFX.isOn() ? 'on' : 'off');
+$('soundBtn').onclick = () => { $('soundBtn').textContent = 'Sound: ' + (SFX.toggle() ? 'on' : 'off'); };
 $('signOut').onclick = async () => { if (channel) sb.removeChannel(channel); await sb.auth.signOut(); };
 
 /* ---------- one rivalry ---------- */
@@ -585,7 +614,7 @@ async function sendAuthor() {
   const ap = row.data.mode === 'appeal';
   $('sentMsg').textContent = ap ? (k === 'appeal' ? 'Appeal filed' : 'Counter-offer sent') : (k === 'new' ? 'Sealed and sent' : 'Counter-offer sent');
   $('sentSub').textContent = `On its way to ${nm(row.data.reviewer)}…`;
-  go('sent'); await wait(1800); openSquabble(cur);
+  SFX.stamp(); SFX.paper(); go('sent'); await wait(1800); openSquabble(cur);
  } finally { sending = false; }
 }
 async function acceptTerms() {
@@ -595,7 +624,7 @@ async function acceptTerms() {
   d.sig[me.id] = sig; d.phase = 'match'; d.reviewer = null; d.rounds = [{picks:{}}]; d.matchNo = (d.matchNo || 0) + 1; });
  if (!row) return openSquabble(cur);
  const d = row.data, ap = d.mode === 'appeal';
- $('paperBody').innerHTML = docHTML(d); $('paper').classList.add('sealed');
+ $('paperBody').innerHTML = docHTML(d); $('paper').classList.add('sealed'); SFX.stamp();
  await wait(700);
  $('bindH').textContent = ap ? 'Appeal accepted!' : 'Contract is binding!';
  $('bindP').textContent = ap ? `Double or nothing. If ${nm(d.appeal.by)} loses, the penalty gets added on top.` : 'Both parties signed. No take-backs.';
@@ -674,6 +703,7 @@ function renderVerdict(d) {
  $('vJudge').innerHTML = JD.svg(jk); $('vQuote').textContent = `${JD.list[jk].short}: “${r.quote || JD.list[jk].verdict(nm(r.wp))}”`;
  $('vWin').textContent = nm(r.wp); $('vTerms').textContent = r.terms; $('vRef').textContent = r.ref;
  const st = $('stamp'); st.textContent = r.stamp; st.style.animation = 'none'; void st.offsetWidth; st.style.animation = '';
+ const vj = $('vJudge').querySelector('.jimg'); if (vj) vj.classList.add('knock');
  const lp = other(r.wp), ab = $('appealBtn'), fn = $('finalNote');
  const canAppeal = !d.appealed && lp === me.id;
  ab.style.display = canAppeal ? '' : 'none';
@@ -684,6 +714,7 @@ function renderVerdict(d) {
  $('verdictBox').classList.add('court');
  const box = $('verdictBox'); box.querySelectorAll('.conf').forEach(x => x.remove());
  const seenKey = 'ss_v_' + d.no + '_' + r.stamp + '_' + (d.matchNo || 0);
+ if (!LS.get(seenKey, false)) { SFX.knock(.35); SFX.knock(.6); SFX.stamp(.4); if (r.wp === me.id) SFX.win(); }
  if (!LS.get(seenKey, false) && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
   LS.set(seenKey, true);
   const cols = ['#ffc93c','#ff4a3d','#12a89c','#fff','#1e1b2e'];
@@ -711,7 +742,7 @@ function finish(d) {
 const pips = n => [0, 1].map(i => `<i class="pip${i < n ? ' on' : ''}"></i>`).join('');
 function resetHands() {
  ['hYou','hThem'].forEach(i => { $(i).className = 'hand ' + (i === 'hYou' ? 'you' : 'them'); $(i).textContent = '✊'; });
- ['malYou','malThem'].forEach(i => $(i).classList.remove('hit')); $('call').innerHTML = '';
+ const g = $('gavelFx'); g.className = 'gavelFx'; $('impact').className = 'impact'; $('call').innerHTML = '';
 }
 const say = t => $('call').innerHTML = `<span>${t}</span>`;
 const lockPicks = v => document.querySelectorAll('.pick').forEach(b => b.disabled = v);
@@ -733,6 +764,7 @@ async function renderMatch() {
  if (seen < done.length) {
   animating = true; lockPicks(true);
   for (; seen < done.length; seen++) { await playRound(done[seen], d); LS.set(key, seen + 1); setScore(d, seen + 1); await wait(1200); }
+  if (get(cur)?.data.phase === 'verdict') await judgeBang();
   animating = false;
   if (needRender) { needRender = false; return openSquabble(cur); }
  }
@@ -755,16 +787,37 @@ async function playRound(r, d) {
  resetHands();
  const hy = $('hYou'), ht = $('hThem');
  void hy.offsetWidth; hy.classList.add('shake'); ht.classList.add('shake');
- for (const w of ['Rock…','Paper…','Scissors…']) { say(w); await wait(500); }
+ for (const w of ['Rock…','Paper…','Scissors…']) { say(w); SFX.tick(); await wait(500); }
  hy.classList.remove('shake'); ht.classList.remove('shake');
- hy.textContent = HANDS[mine]; ht.textContent = HANDS[theirs]; say('SQUASH!');
- await wait(650); $('call').innerHTML = '';
- if (mine === theirs) { say('Tie!'); $('pickMsg').textContent = `Both picked ${mine}. Tie!`; await wait(900); return; }
+ hy.textContent = HANDS[mine]; ht.textContent = HANDS[theirs]; say('SQUASH!'); SFX.whoosh();
+ await wait(600); $('call').innerHTML = '';
+ if (mine === theirs) { say('Tie!'); SFX.boing(); $('pickMsg').textContent = `Both picked ${mine}. Tie!`; await wait(900); return; }
  const iWin = BEATS[mine] === theirs;
- const [wH, lH, mal] = iWin ? [hy, ht, 'malThem'] : [ht, hy, 'malYou'];
- wH.classList.add('win'); $(mal).classList.add('hit'); lH.classList.add('flat');
+ const [wH, lH, side] = iWin ? [hy, ht, 'right'] : [ht, hy, 'left'];
+ await gavelSwing(side, lH);
+ wH.classList.add('win');
  $('pickMsg').textContent = iWin ? `${HANDS[mine]} beats ${HANDS[theirs]}. Point to you!` : `${HANDS[theirs]} beats ${HANDS[mine]}. Point to ${nm(o)}.`;
- await wait(1000);
+ await wait(700);
+}
+/* the gavel appears in the middle, winds up, and swings down onto the loser's hand */
+async function gavelSwing(side, loserHand) {
+ const g = $('gavelFx'), im = $('impact'), sc = $('scene');
+ g.className = 'gavelFx'; void g.offsetWidth; g.classList.add(side);
+ SFX.whoosh();
+ loserHand.classList.add('flat');
+ await wait(650);
+ SFX.bonk(); SFX.squish(.04);
+ const hr = loserHand.getBoundingClientRect(), sr = sc.getBoundingClientRect();
+ im.style.left = (hr.left + hr.width / 2 - sr.left) + 'px'; im.className = 'impact'; void im.offsetWidth; im.classList.add('go');
+ sc.classList.remove('shake'); void sc.offsetWidth; sc.classList.add('shake');
+ await wait(420);
+}
+/* at the end of the match the judge bangs his gavel */
+async function judgeBang() {
+ const j = document.querySelector('.stageJudge'); if (!j) return;
+ say('SQUASHED!'); j.classList.remove('bang'); void j.offsetWidth; j.classList.add('bang');
+ SFX.knock(.18); SFX.knock(.52); SFX.bonk(.55);
+ await wait(1100); $('call').innerHTML = '';
 }
 document.querySelector('.pickRow').onclick = async e => {
  const b = e.target.closest('.pick'); if (!b || b.disabled || animating) return;
