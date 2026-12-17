@@ -389,7 +389,9 @@ function renderRivals() {
  $('pickRival').style.display = 'none';
  $('hello').textContent = `Hi, ${me.name}!`;
  const live = rivals.filter(r => r.player_b && !r.practice).concat(rivals.filter(r => r.practice)), open = rivals.filter(r => !r.player_b);
- const hotRows = rows.filter(x => rivals.some(r => r.id === x.rivalry) && statusOf(x.data, x.rivalry).hot);
+ const activeRows = rows.filter(x => rivals.some(r => r.id === x.rivalry) && ['contract','match'].includes(x.data.phase));
+ const hotRows = activeRows.filter(x => statusOf(x.data, x.rivalry).hot);
+ const docketRows = hotRows.concat(activeRows.filter(x => !hotRows.includes(x)));
  const n = hotRows.length;
  const jk = 'right';
  $('hero').innerHTML = JD.svg(jk) + (n
@@ -397,7 +399,7 @@ function renderRivals() {
   : live.length ? `<div><b>Court is adjourned</b><span>Nothing waiting on you. Start a new squabble?</span></div>`
   : `<div><b>Welcome to court</b><span>Practice with Bailiff Bob, or invite someone to start a real rivalry.</span></div>`);
  const item = x => caseCard(x, true);
- $('needsYou').innerHTML = n ? `<div class="sec">Needs you</div>` + hotRows.slice(0, 8).map(item).join('') : '';
+ $('needsYou').innerHTML = docketRows.length ? `<div class="sec">Your docket${n ? ` <span class="dk">${n} need${n === 1 ? 's' : ''} you</span>` : ''}</div>` + docketRows.slice(0, 8).map(item).join('') : '';
  const card = r => {
   const list = rows.filter(x => x.rivalry === r.id), sts = list.map(x => statusOf(x.data, r.id));
   const hot = sts.filter(s => s.hot).length, wins = list.filter(x => x.data.phase === 'verdict' && x.data.result.wp === me.id).length, losses = list.filter(x => x.data.phase === 'verdict' && x.data.result.wp !== me.id).length;
@@ -473,10 +475,11 @@ function renderHome() {
  for (const x of here()) { const s = statusOf(x.data); (s.done ? groups.done : s.hot ? groups.hot : groups.wait).push([x, s]); }
  const item = ([x]) => caseCard(x, false);
  const sec = (title, list, empty) => `<div class="sec">${title}</div>` + (list.length ? list.map(item).join('') : `<p class="empty">${empty}</p>`);
- $('lists').innerHTML = (groups.hot.length ? sec('Needs you', groups.hot, '') : '')
-  + sec('In progress', groups.wait, here().length ? `Nothing waiting on ${esc(nm(p))}.` : 'No squabbles yet. Start one!')
-  + (groups.done.length ? sec('Settled', showAllSettled ? groups.done : groups.done.slice(0, 5), '')
-     + (groups.done.length > 5 ? `<button class="btn ghost" id="toggleSettled" style="width:100%">${showAllSettled ? 'Show fewer' : `Show all ${groups.done.length} settled cases`}</button>` : '') : '');
+ const docket = groups.hot.concat(groups.wait);
+ const badge = groups.hot.length ? ` <span class="dk">${groups.hot.length} need${groups.hot.length === 1 ? 's' : ''} you</span>` : '';
+ $('lists').innerHTML = `<div class="sec">Your docket${badge}</div>` + (docket.length ? docket.map(item).join('') : `<p class="empty">Your docket is clear. Start a squabble!</p>`)
+  + (groups.done.length ? sec('Closed cases', showAllSettled ? groups.done : groups.done.slice(0, 5), '')
+     + (groups.done.length > 5 ? `<button class="btn ghost" id="toggleSettled" style="width:100%">${showAllSettled ? 'Show fewer' : `Show all ${groups.done.length} closed cases`}</button>` : '') : '');
  $('myAppeals').textContent = r.practice ? `${BOT_NAME} is a bot rival: he plays random moves, and his cases stay on this phone. Appeals left: ${appealsLeft(me.id)} of ${APPEALS_PER_MONTH}` : `Your appeals left this month: ${appealsLeft(me.id)} of ${APPEALS_PER_MONTH}`;
 }
 $('lists').onclick = e => { if (e.target.closest('#toggleSettled')) { showAllSettled = !showAllSettled; return renderHome(); } const b = e.target.closest('.case'); if (b) openSquabble(b.dataset.id); };

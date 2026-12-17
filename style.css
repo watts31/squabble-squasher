@@ -357,3 +357,4 @@ button img,button svg,.item svg{pointer-events:none}
 .sec{margin-top:26px}
 
 .ctab{background:#ffd23f;color:#1e1b2e;border:2px solid #1e1b2e}
+.dk{display:inline-block;vertical-align:middle;margin-left:6px;background:#c22b20;color:#fff;font-family:Nunito,sans-serif;font-weight:800;font-size:12px;padding:2px 9px;border-radius:999px;border:2px solid var(--line)}
