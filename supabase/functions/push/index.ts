@@ -11,7 +11,8 @@ const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { sta
 // VAPID keys are made once and kept in the private push_config table (never leaves Supabase).
 let keys: { publicKey: string; privateKey: string } | null = null;
 async function cfg(key: string) {
-  const { data } = await sb.from("push_config").select("value").eq("key", key).maybeSingle();
+  const { data, error } = await sb.from("push_config").select("value").eq("key", key).maybeSingle();
+  if (error) console.error("push_config read failed:", error.message);
   return data?.value as string | undefined;
 }
 async function vapid() {
@@ -19,7 +20,8 @@ async function vapid() {
   let pub = await cfg("vapid_public"), priv = await cfg("vapid_private");
   if (!pub || !priv) {
     const k = webpush.generateVAPIDKeys();
-    await sb.from("push_config").upsert([{ key: "vapid_public", value: k.publicKey }, { key: "vapid_private", value: k.privateKey }]);
+    const { error } = await sb.from("push_config").upsert([{ key: "vapid_public", value: k.publicKey }, { key: "vapid_private", value: k.privateKey }]);
+    if (error) console.error("could not save keys:", error.message);
     pub = k.publicKey; priv = k.privateKey;
   }
   webpush.setVapidDetails("https://watts31.github.io/squabble-squasher/", pub, priv);
@@ -46,8 +48,12 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method === "GET") return json({ publicKey: (await vapid()).publicKey });
 
-  const secret = await cfg("hook_secret");
-  if (!secret || req.headers.get("x-hook-secret") !== secret) return json({ error: "nope" }, 401);
+  const secret = await cfg("hook_secret"), got = req.headers.get("x-hook-secret");
+  if (!secret || got !== secret) {
+    const why = !secret ? "function could not read hook_secret from push_config" : !got ? "request had no x-hook-secret header" : "x-hook-secret did not match";
+    console.error("rejected:", why);
+    return json({ error: why }, 401);
+  }
   const { record, old_record } = await req.json();
   const d: D = record?.data, o: D | null = old_record?.data ?? null;
   if (!d) return json({ ok: true, sent: 0 });
