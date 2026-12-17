@@ -550,7 +550,7 @@ function renderHome() {
      + (groups.done.length > 5 ? `<button class="btn ghost" id="toggleSettled" style="width:100%">${showAllSettled ? 'Show fewer' : `Show all ${groups.done.length} closed cases`}</button>` : '') : '');
  $('myAppeals').textContent = r.practice ? `${BOT_NAME} is a bot rival: he plays random moves, and his cases stay on this phone. Appeals left: ${appealsLeft(me.id)} of ${APPEALS_PER_MONTH}` : `Your appeals left this month: ${appealsLeft(me.id)} of ${APPEALS_PER_MONTH}`;
 }
-$('lists').onclick = e => { if (e.target.closest('#toggleSettled')) { showAllSettled = !showAllSettled; return renderHome(); } const b = e.target.closest('.case'); if (b) openSquabble(b.dataset.id); };
+$('lists').onclick = e => { const v = e.target.closest('[data-view]'); if (v) return viewCaseFile(v.dataset.view); if (e.target.closest('#toggleSettled')) { showAllSettled = !showAllSettled; return renderHome(); } const b = e.target.closest('.case'); if (b) openSquabble(b.dataset.id); };
 $('newSq').onclick = () => {
  pending = {kind:'new', terms:{q:'', cat:'court', stake:'loser_picks', custom:'', game:'rps', type:'idk'}, catPicked:false, typePicked:false};
  renderDraft(); go('draft');
@@ -665,7 +665,7 @@ function caseCard(x, withVs) {
  const detail = d.phase === 'verdict' ? `${d.result.wp === me.id ? 'You won' : esc(nm(d.result.wp)) + ' won'}${extra}` : esc(s.t);
  return `<button class="case ${kind}" data-id="${x.id}"><span class="ctab">#${esc(d.no)}</span>
   <span class="cicon">${GAME_ICON[g]}</span>
-  <span class="cbody"><b>${esc(d.q)}</b><span>${withVs ? 'vs ' + esc(nm(otherOf(r))) + ' · ' : ''}${detail}${tally}</span><small>${esc(gameName(g))} · ${whenStr(d.phase === 'verdict' ? x.updated_at : (x.created_at || x.updated_at))}</small></span>
+  <span class="cbody"><b>${esc(d.q)}</b><span>${withVs ? 'vs ' + esc(nm(otherOf(r))) + ' · ' : ''}${detail}${tally}</span><small>${esc(gameName(g))} · ${whenStr(d.phase === 'verdict' ? x.updated_at : (x.created_at || x.updated_at))}</small>${d.phase === 'verdict' ? `<span class="cview" data-view="${x.id}">📄 View case file</span>` : ''}</span>
   <span class="cstamp">${stamp}</span></button>`;
 }
 
@@ -821,11 +821,13 @@ function renderContract(d, mode) {
  }
  requestAnimationFrame(() => pad.reset());
 }
-function showArchive() {
+function viewCaseFile(id) { const r = get(id); if (!r) return; cur = id; curRiv = r.rivalry; curHouse = r.household || null; showArchive(true); }
+function showArchive(fromList) {
  const row = get(cur); if (!row) return toHome(); const d = row.data;
  $('cTitle').textContent = 'Case file · closed';
  $('padBox').style.display = 'none'; $('acts').className = 'acts';
- $('acts').innerHTML = ''; $('cBack').onclick = () => openSquabble(cur);
+ $('acts').innerHTML = '';
+ $('cBack').onclick = fromList === true ? toHome : () => openSquabble(cur);
  const closed = '<div class="cf-closed">CLOSED</div>';
  const appealed = !d.ffa && d.appeal && d.caseSig;
  $('paperBody').innerHTML = docHTML(appealed ? {...d, mode: 'contract', sig: d.caseSig, counter: d.caseCounter || 0} : {...d, mode: d.ffa ? d.mode : 'contract'}).replace('<div class="cf-sheet">', '<div class="cf-sheet">' + closed);
@@ -836,7 +838,7 @@ function showArchive() {
  $('archNote').innerHTML = `<b>Verdict: ${esc(nm(r.wp))} won${d.ffa ? '' : ` ${sc[r.wp]}–${sc[l]}`}</b>${esc(r.terms)}<br><small>${esc(r.ref)} · closed ${esc(whenStr(row.updated_at))}</small>`;
  go('contract');
 }
-$('viewCase').onclick = showArchive;
+$('viewCase').onclick = () => showArchive(false);
 function hint() { const h = $('padHint'); h.textContent = 'Signature required!'; h.style.color = 'var(--red)'; $('pad').scrollIntoView({behavior:'smooth', block:'center'}); setTimeout(() => { h.textContent = 'Draw your signature with your finger'; h.style.color = ''; }, 1800); }
 
 let sending = false;
@@ -1285,7 +1287,7 @@ function renderHouse() {
  $('ffaBtn').disabled = h.members.length < 3 && !h.practice;
  $('ffaBtn').textContent = h.members.length < 3 && !h.practice ? 'Everybody plays (needs 3+ members)' : 'Everybody plays';
 }
-$('houseLists').onclick = e => { const b = e.target.closest('[data-id]'); if (b) openSquabble(b.dataset.id); };
+$('houseLists').onclick = e => { const v = e.target.closest('[data-view]'); if (v) return viewCaseFile(v.dataset.view); const b = e.target.closest('[data-id]'); if (b) openSquabble(b.dataset.id); };
 $('houseCopy').onclick = async () => { const h = house(); try { await navigator.clipboard.writeText(`Join ${h.name} on Squabble Squasher and let's settle things: ${houseLink(h.invite_code)}`); toast('Household invite copied!'); } catch { toast('Copy failed. Long-press the link to copy it.'); } };
 $('memberList').onclick = async e => {
  const b = e.target.closest('[data-ch]'); if (!b) return; const p = b.dataset.ch;
@@ -1306,7 +1308,7 @@ function groupCard(x) {
  else if (d.phase === 'rejected') { kind = 'torn'; stamp = 'TORN UP'; }
  else if (s.hot) { kind = 'hot'; stamp = 'YOUR MOVE'; } else { kind = 'wait'; stamp = 'PENDING'; }
  return `<button class="case ${kind}" data-id="${x.id}"><span class="ctab">#${esc(d.no)}</span><span class="cicon">${GAME_ICON[g]}</span>
-  <span class="cbody"><b>${esc(d.q)}</b><span>${d.players.length} players · ${esc(s.t)}</span><small>${esc(gameName(g))} · ${whenStr(d.phase === 'verdict' ? x.updated_at : (x.created_at || x.updated_at))}</small></span><span class="cstamp">${stamp}</span></button>`;
+  <span class="cbody"><b>${esc(d.q)}</b><span>${d.players.length} players · ${esc(s.t)}</span><small>${esc(gameName(g))} · ${whenStr(d.phase === 'verdict' ? x.updated_at : (x.created_at || x.updated_at))}</small>${d.phase === 'verdict' ? `<span class="cview" data-view="${x.id}">📄 View case file</span>` : ''}</span><span class="cstamp">${stamp}</span></button>`;
 }
 function nextHouseCaseNo(hid) {
  const yy = String(new Date().getFullYear()).slice(-2); let max = 0;

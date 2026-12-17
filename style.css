@@ -461,3 +461,5 @@ button img,button svg,.item svg{pointer-events:none}
 .archNote b{font-size:17px}
 .ffa-list{margin:8px 0 4px}
 .ffa-list span{font-size:13px;padding:2px 8px}
+.cview{display:inline-block!important;margin-top:4px;font-size:13px!important;font-weight:800;color:#e0b52b;text-decoration:underline;opacity:1!important;padding:2px 0}
+.case.hot .cview{color:#9a6b00}
