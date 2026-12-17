@@ -438,6 +438,7 @@ async function afterSignIn(user, nameHint) {
   const {data: hid, error} = await sb.rpc('join_household', {code});
   if (error) toast(error.message); else { await fetchHouses(); await fetchNames(); toast(`Welcome to ${houses.find(h => h.id === hid)?.name || 'the household'}!`); return openHouse(hid); } }
   renderRivals(); go('rivals');
+ if (!LS.get('ss_fine_' + me.id, false)) openAbout('rivals', true);
 }
 async function acceptInvite(code) {
  const {data: rid, error} = await sb.rpc('accept_invite', {code});
@@ -781,7 +782,7 @@ function docHTML(d) {
   <div class="cf-no">CASE #${d.no}${cn}</div>${vs(a, b)}
   <dl class="cf-f"><dt>The dispute</dt><dd>${esc(d.q)}</dd><dt>The trial</dt><dd>${trial}</dd></dl>
   <div class="cf-out"><div class="o1"><span>If ${esc(nm(a))} wins</span><b>${outcome(d, a, b)}</b></div><div class="o2"><span>If ${esc(nm(b))} wins</span><b>${outcome(d, b, a)}</b></div></div>
-  <div class="cf-foot"><div class="cf-fine">The ruling is final. No take-backs. No sulking. Appeals: ${APPEALS_PER_MONTH} per month.</div>${sticky('"Court is in session!"')}</div>
+  <div class="cf-foot"><div class="cf-fine">The ruling is final. No take-backs. No sulking. Appeals: ${APPEALS_PER_MONTH} per month. Just for fun, not legally binding.</div>${sticky('"Court is in session!"')}</div>
   <div class="cf-sigs">${sig(a, 'Plaintiff')}${sig(b, 'Defendant')}</div></div>`;
 }
 function renderContract(d, mode) {
@@ -1346,7 +1347,7 @@ function ffaDocHTML(d) {
   <div class="cf-no">CASE #${esc(d.no)} · ${esc(h.name || 'Household')}</div><div class="ffa-list">${chips}</div>
   <dl class="cf-f"><dt>The dispute</dt><dd>${esc(d.q)}</dd><dt>The trial</dt><dd>${gameName(d.game)} · ${how}</dd></dl>
   ${ffaOutcomeHTML(d)}
-  <div class="cf-foot"><div class="cf-fine">Everyone plays once, on their own time. Ties go to whoever played first. Group rulings are final: no appeals.</div><div class="cf-sticky">${JD.svg('right')}<div><b>Presiding</b>Judge I.M. Wright<i>"Order in the house!"</i></div></div></div>
+  <div class="cf-foot"><div class="cf-fine">Everyone plays once, on their own time. Ties go to whoever played first. Group rulings are final. Just for fun, not legally binding.</div><div class="cf-sticky">${JD.svg('right')}<div><b>Presiding</b>Judge I.M. Wright<i>"Order in the house!"</i></div></div></div>
   <div class="cf-sigs" style="grid-template-columns:repeat(2,minmax(0,1fr))">${sigs}</div></div>`;
 }
 function openGroupCase(r) {
@@ -1492,6 +1493,14 @@ $('pins').onclick = async e => {
  renderRivals();
 };
 
+/* ================= the fine print ================= */
+let aboutReturn = 'rivals';
+function openAbout(from, firstRun) { aboutReturn = from; $('aboutOk').hidden = !firstRun; $('aboutBack').hidden = !!firstRun; go('about'); }
+$('aboutBack').onclick = () => { if (aboutReturn === 'profile') return openProfile(); if (aboutReturn === 'auth') return go('auth'); renderRivals(); go('rivals'); };
+$('aboutOk').onclick = () => { LS.set('ss_fine_' + me.id, true); renderRivals(); go('rivals'); };
+$('openAbout').onclick = () => openAbout('profile');
+$('authAbout').onclick = () => openAbout('auth');
+
 /* ================= profile & settings ================= */
 function openProfile() { renderProfile(); go('profile'); }
 $('profBtn').onclick = openProfile;
@@ -1534,6 +1543,7 @@ addEventListener('popstate', () => {
  if (exitOpen) { hideExit(); history.back(); return; }          // second back while asking = close
  if (screen === 'rivals' || screen === 'auth' || screen === 'config') { if (!LS.get('ss_askexit', true)) { history.back(); return; } showExit(); return; }
  if (screen === 'profile') { $('profBack').click(); arm(); return; }
+ if (screen === 'about') { if (!$('aboutBack').hidden) $('aboutBack').click(); arm(); return; }
  const b = BACK[screen];
  if (b && $(b) && !$(b).disabled) $(b).click();
  arm();

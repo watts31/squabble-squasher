@@ -45,6 +45,7 @@
    <input type="password" id="authPass" autocomplete="current-password" placeholder="At least 6 characters" style="width:100%;min-height:50px;padding:10px 14px;font:16px Nunito,sans-serif;border:2.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)">
    <button class="btn red" id="authGo" type="submit" style="width:100%;margin-top:16px">Sign in</button>
    <p class="err" id="authErr"></p>
+   <p class="note" style="margin:4px 0 6px">Squabble Squasher is just for fun. Nothing in it is legally binding. <button class="link" id="authAbout" type="button" style="min-height:0;padding:0;font-size:13px">Read the fine print</button></p>
    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px">
     <button class="link" id="authToggle" type="button">New here? Create an account</button>
     <button class="link" id="authForgot" type="button">Forgot password?</button>
@@ -138,6 +139,33 @@
  </div>
 </section>
 
+<!-- Just for fun / fine print -->
+<section data-s="about">
+ <div class="wrap">
+  <div class="top"><button class="back" id="aboutBack" aria-label="Back">‹</button><h2>The fine print</h2></div>
+  <div class="card fine">
+   <div class="fineHead"><img src="img/judge.webp" alt=""><div><b>Just for fun.</b><span>Court is pretend. The fun is real.</span></div></div>
+   <h3>Squabble Squasher is a game</h3>
+   <p>Case files, signatures, verdicts, appeals and pinned stakes are playful pretend paperwork. <b>Nothing here is a real contract, and nothing is legally binding.</b> Judge I.M. Wright is a squash, not a judge.</p>
+   <h3>You're never obligated</h3>
+   <p>Honoring a stake is always your choice. You can change your mind, renegotiate, or skip a stake at any time, even after you "lose." No one should ever feel pressured to do something because an app said so.</p>
+   <h3>Keep stakes kind, safe and legal</h3>
+   <ul>
+    <li>Only play for things everyone involved is genuinely happy to do.</li>
+    <li>Never wager anything unsafe, illegal, harmful, or that someone can't freely say no to.</li>
+    <li>No real money or gambling. Stakes are favors, chores and bragging rights.</li>
+    <li>Consent comes first and can be withdrawn at any time.</li>
+   </ul>
+   <h3>We're not responsible for the stakes</h3>
+   <p>Squabble Squasher only keeps score. The people playing are responsible for what they agree to and whether they follow through. The app and its makers aren't responsible for any stake, promise, or outcome between players.</p>
+   <h3>If something feels off</h3>
+   <p>Walk away from the game. If you're ever in danger, contact local emergency services.</p>
+   <p class="note" style="text-align:left">This is a plain-language summary, not full legal terms. Official Terms of Service and a Privacy Policy will be added before public release.</p>
+  </div>
+  <button class="btn red" id="aboutOk" style="width:100%" hidden>Got it, let's play</button>
+ </div>
+</section>
+
 <!-- Profile & settings -->
 <section data-s="profile">
  <div class="wrap">
@@ -158,6 +186,7 @@
   </div>
   <div class="card">
    <label class="l">Account</label>
+   <button class="btn ghost" id="openAbout" style="width:100%;margin-bottom:10px">The fine print: just for fun</button>
    <button class="btn ghost" id="clearPractice" style="width:100%">Clear practice games</button>
    <button class="btn red" id="signOut" style="width:100%;margin-top:10px">Sign out</button>
   </div>

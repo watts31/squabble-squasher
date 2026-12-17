@@ -486,3 +486,12 @@ button img,button svg,.item svg{pointer-events:none}
 .pin .pacts{display:flex;gap:8px;flex-wrap:wrap}
 .pin .pacts .btn{min-height:40px;font-size:16px;padding:0 14px}
 .pin.claimed{background:#d9f7e6}
+
+/* fine print page */
+.fine h3{font-family:"Lilita One",sans-serif;font-weight:400;font-size:19px;margin:16px 0 4px;color:var(--red)}
+.fine p,.fine li{font-size:15px;line-height:1.5}
+.fine p{margin:0 0 6px}.fine ul{margin:4px 0 6px;padding-left:20px}
+.fineHead{display:flex;align-items:center;gap:12px;background:var(--paper);color:#2b2118;border:3px solid var(--line);border-radius:16px;padding:8px 12px}
+.fineHead img{width:70px}
+.fineHead b{display:block;font-family:"Lilita One",sans-serif;font-weight:400;font-size:24px;color:#b3261e}
+.fineHead span{font-weight:700}
