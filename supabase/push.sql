@@ -63,3 +63,8 @@ end $$;
 drop trigger if exists squabbles_push on public.squabbles;
 create trigger squabbles_push after insert or update on public.squabbles
   for each row execute function public.notify_push();
+
+-- The Edge Function signs in as service_role: let it read settings, subscriptions and case info.
+grant all on public.push_config to service_role;
+grant all on public.push_subscriptions to service_role;
+grant select on public.profiles, public.rivalries, public.households, public.squabbles to service_role;

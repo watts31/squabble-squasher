@@ -1624,14 +1624,7 @@ async function pushOn() {
  const perm = await Notification.requestPermission();
  if (perm !== 'granted') { toast(perm === 'denied' ? 'Notifications are blocked. Allow them in your phone settings for this app.' : 'No problem. You can turn them on in your profile.'); return false; }
  try {
-  let key = LS.get('ss_vapid', '');
-  if (!key) { const r = await fetch(window.SQUABBLE_CONFIG.url + '/functions/v1/push'); key = (await r.json()).publicKey; if (!key) throw new Error('no key'); LS.set('ss_vapid', key); }
-  const reg = await navigator.serviceWorker.ready;
-  let sub = await reg.pushManager.getSubscription();
-  if (!sub) sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64u(key)});
-  const j = sub.toJSON();
-  const {error} = await sb.rpc('save_push', {endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth});
-  if (error) throw error;
+  await pushSync();
   LS.set('ss_push_' + me.id, true); toast("Notifications on. We'll ping you when it's your move.");
   return true;
  } catch (e) {
@@ -1659,8 +1652,20 @@ function renderPushNudge() {
 }
 $('pushYes').onclick = async () => { $('pushNudge').hidden = true; await pushOn(); };
 $('pushNo').onclick = () => { LS.set('ss_pushnudge_' + me.id, true); $('pushNudge').hidden = true; toast('You can turn notifications on anytime in your profile.'); };
-// keep this phone's subscription attached to whoever is signed in
-async function pushRefresh() { try { if (pushOK() && Notification.permission === 'granted' && LS.get('ss_push_' + me.id, false)) { const sub = await pushSub(); if (sub) { const j = sub.toJSON(); await sb.rpc('save_push', {endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth}); } } } catch {} }
+// subscribe with the server's current key (re-subscribe if the key changed) and save it for whoever is signed in
+async function pushSync() {
+ const r = await fetch(window.SQUABBLE_CONFIG.url + '/functions/v1/push'); const key = (await r.json()).publicKey;
+ if (!key) throw new Error('no key');
+ const reg = await navigator.serviceWorker.ready;
+ let sub = await reg.pushManager.getSubscription();
+ if (sub && LS.get('ss_vapid', '') !== key) { try { await sb.rpc('drop_push', {endpoint: sub.endpoint}); } catch {} await sub.unsubscribe(); sub = null; }
+ if (!sub) sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64u(key)});
+ LS.set('ss_vapid', key);
+ const j = sub.toJSON();
+ const {error} = await sb.rpc('save_push', {endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth});
+ if (error) throw error;
+}
+async function pushRefresh() { try { if (pushOK() && Notification.permission === 'granted' && LS.get('ss_push_' + me.id, false)) await pushSync(); } catch (e) { console.warn('push refresh', e); } }
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', async ev => {
  const m = ev.data || {}; if (!me) return;
  if (m.type === 'open' && m.case) { try { if (!get(m.case)) await fetchRow(m.case); } catch {} if (get(m.case)) openSquabble(m.case); }
