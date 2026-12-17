@@ -35,6 +35,7 @@ function roundWinner(d, r) { const [a, b] = d.players, va = r.picks[a], vb = r.p
  return better(d.game, va, vb) ? a : b; }
 const CLAUSE = {winner_picks:'The Winner shall have the sole and final say in this matter.',loser_picks:'The Loser shall make the decision. The Winner is hereby relieved of all deciding duties.',loser_does:'The Loser shall perform the task in question, promptly and without grumbling.',veto:'The Loser shall propose three (3) options. The Winner may choose one, or veto all, once.'};
 const HANDS = {rock:'✊',paper:'✋',scissors:'✌️'};
+const art = k => `<img class="himg" src="img/hand-${k}.webp" alt="${k}" draggable="false">`;
 const BEATS = {rock:'scissors',paper:'rock',scissors:'paper'};
 const PEN = ['Do the dishes too','Give a 10-minute back rub','Make breakfast tomorrow','Take out the trash all week'];
 const APPEALS_PER_MONTH = 3;
@@ -1123,7 +1124,7 @@ function finish(d) {
 /* ---------- match ---------- */
 const pips = n => [0, 1].map(i => `<i class="pip${i < n ? ' on' : ''}"></i>`).join('');
 function resetHands(g = 'rps') {
- ['hYou','hThem'].forEach(i => { $(i).className = 'hand ' + (i === 'hYou' ? 'you' : 'them'); $(i).textContent = GAME_ICON[g] || '✊'; });
+ ['hYou','hThem'].forEach(i => { $(i).className = 'hand ' + (i === 'hYou' ? 'you' : 'them') + (g === 'rps' ? ' art' : ''); if (g === 'rps') $(i).innerHTML = art('fist'); else $(i).textContent = GAME_ICON[g] || '✊'; });
  const gv = $('gavelFx'); gv.className = 'gavelFx'; $('impact').className = 'impact'; $('call').innerHTML = '';
 }
 const say = t => $('call').innerHTML = `<span>${t}</span>`;
@@ -1162,7 +1163,7 @@ async function renderMatch() {
  const how = HOW[g];
  if (has(r, me.id)) {
   const v = r.picks[me.id];
-  if (g === 'rps') $('hYou').textContent = HANDS[v];
+  if (g === 'rps') $('hYou').innerHTML = art(v);
   $('pickMsg').textContent = g === 'rps' ? `You locked in ${v}. Waiting for ${nm(o)} to pick…` : `You scored ${fmtMove(g, v)}. Waiting for ${nm(o)}…`;
   lockPicks(true); setPanel(g, 'done', fmtMove(g, v));
  } else {
@@ -1180,14 +1181,14 @@ async function playRound(r, d) {
  void hy.offsetWidth; hy.classList.add('shake'); ht.classList.add('shake');
  for (const w of ['Rock…','Paper…','Scissors…']) { say(w); SFX.tick(); await wait(500); }
  hy.classList.remove('shake'); ht.classList.remove('shake');
- hy.textContent = HANDS[mine]; ht.textContent = HANDS[theirs]; say('SQUASH!'); SFX.whoosh();
+ hy.innerHTML = art(mine); ht.innerHTML = art(theirs); say('SQUASH!'); SFX.whoosh();
  await wait(600); $('call').innerHTML = '';
  if (mine === theirs) { say('Tie!'); SFX.boing(); $('pickMsg').textContent = `Both picked ${mine}. Tie!`; await wait(900); return; }
  const iWin = BEATS[mine] === theirs;
  const [wH, lH, side] = iWin ? [hy, ht, 'right'] : [ht, hy, 'left'];
  await gavelSwing(side, lH);
  wH.classList.add('win');
- $('pickMsg').textContent = iWin ? `${HANDS[mine]} beats ${HANDS[theirs]}. Point to you!` : `${HANDS[theirs]} beats ${HANDS[mine]}. Point to ${nm(o)}.`;
+ $('pickMsg').textContent = iWin ? `${THROW_NAME[mine]} beats ${THROW_NAME[theirs].toLowerCase()}. Point to you!` : `${THROW_NAME[theirs]} beats ${THROW_NAME[mine].toLowerCase()}. Point to ${nm(o)}.`;
  await wait(700);
 }
 async function playScoreRound(r, d, g) {
@@ -1239,7 +1240,7 @@ async function submitMove(v) {
 document.querySelector('.pickRow').onclick = e => {
  const b = e.target.closest('.pick'); if (!b || b.disabled || animating) return;
  const p = b.dataset.p; lockPicks(true);
- $('hYou').textContent = HANDS[p]; $('pickMsg').textContent = `Locking in ${p}…`;
+ $('hYou').innerHTML = art(p); $('pickMsg').textContent = `Locking in ${p}…`;
  submitMove(p);
 };
 
