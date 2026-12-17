@@ -1071,7 +1071,7 @@ function renderVerdict(d) {
  if (!LS.get(seenKey, false)) { SFX.knock(.35); SFX.knock(.6); SFX.stamp(.4); if (r.wp === me.id) SFX.win(); }
  if (!LS.get(seenKey, false) && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
   LS.set(seenKey, true);
-  const cols = ['#ffc93c','#ff4a3d','#12a89c','#fff','#1e1b2e'];
+  const cols = ['#e6a83a','#d23b2e','#f6dc9a','#fff','#2f7f78'];
   for (let i = 0; i < 60; i++) { const c = document.createElement('i'); c.className = 'conf'; c.style.left = Math.random()*100 + '%'; c.style.background = cols[i%5]; c.style.animationDuration = (1.8 + Math.random()*2) + 's'; c.style.animationDelay = Math.random()*.6 + 's'; box.appendChild(c); }
  }
 }
@@ -1312,7 +1312,7 @@ $('barBtn').addEventListener('pointerdown', e => {
 });
 
 /* ================= households & group cases ================= */
-const AV_COLORS = ['#12a89c','#ff6b3d','#6c5ce7','#e0b52b','#e84393','#2d98da','#20bf6b','#8854d0'];
+const AV_COLORS = ['#2f7f78','#c0582f','#6b57a6','#b8891f','#a8466e','#3d6ea6','#4f8a3f','#7a5536'];
 const avColor = (h, pid) => AV_COLORS[Math.max(0, h.members.indexOf(pid)) % AV_COLORS.length];
 const houseRows = hid => rows.filter(r => r.household === hid);
 const houseLink = code => location.origin + location.pathname + '?house=' + code;
