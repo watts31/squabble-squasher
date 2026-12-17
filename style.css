@@ -495,3 +495,15 @@ button img,button svg,.item svg{pointer-events:none}
 .fineHead img{width:70px}
 .fineHead b{display:block;font-family:"Lilita One",sans-serif;font-weight:400;font-size:24px;color:#b3261e}
 .fineHead span{font-weight:700}
+
+/* report + block */
+.reportLink{display:block;margin:10px auto 0;font-size:14px;opacity:.75}
+.blockNote{background:var(--paper);color:#2b2118;border:3px dashed var(--line);border-radius:14px;padding:10px 12px;margin:0 0 10px;font-weight:700;text-align:center}
+.blockNote b{display:block;font-family:"Lilita One",sans-serif;font-weight:400;font-size:20px;color:#b3261e}
+#blockBtn{display:block;margin:10px auto 0;font-size:14px;opacity:.75}
+#reportModal .mbox{max-height:90vh;overflow:auto}
+#reportModal .chip{min-height:40px;font-size:14px}
+#repNote{width:100%;margin-top:12px;padding:10px 12px;font:15px Nunito,sans-serif;border:2.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);resize:vertical}
+.tglRow{display:flex;align-items:center;gap:10px;margin:10px 0 4px;font-weight:700}
+.tglRow input{width:22px;height:22px;accent-color:var(--red)}
+.item.blocked{opacity:.6}

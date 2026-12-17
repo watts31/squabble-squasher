@@ -211,6 +211,7 @@ function statusOf(d, ridOverride) {
  }
  const r = rivals.find(x => x.id === (ridOverride || curRiv));
  const o = nm(otherOf(r));
+ if (r && r.blocked_by && ['contract','match'].includes(d.phase)) return {t: 'Frozen · rivalry closed'};
  if (d.phase === 'contract') {
   const ap = d.mode === 'appeal';
   if (d.reviewer === me.id) return {hot:1, t: ap ? `Appeal to review from ${o}` : `${o} sent terms. Your signature needed`};
@@ -433,12 +434,13 @@ async function afterSignIn(user, nameHint) {
  await fetchAll();
  subscribe();
  if (location.search || location.hash) history.replaceState(history.state, '', location.pathname);
- if (inviteCode) { const code = inviteCode; inviteCode = null; LS.del('ss_invite'); if (await acceptInvite(code)) return; }
+ const fineFirst = done => { if (LS.get('ss_fine_' + me.id, false)) return false; aboutAfter = done; openAbout('rivals', true); return true; };
+ if (inviteCode) { const code = inviteCode; inviteCode = null; LS.del('ss_invite'); if (await acceptInvite(code)) { const rid = curRiv; fineFirst(() => openRivalry(rid)); return; } }
  if (houseCode) { const code = houseCode; houseCode = null; LS.del('ss_house');
   const {data: hid, error} = await sb.rpc('join_household', {code});
-  if (error) toast(error.message); else { await fetchHouses(); await fetchNames(); toast(`Welcome to ${houses.find(h => h.id === hid)?.name || 'the household'}!`); return openHouse(hid); } }
+  if (error) toast(error.message); else { await fetchHouses(); await fetchNames(); toast(`Welcome to ${houses.find(h => h.id === hid)?.name || 'the household'}!`); openHouse(hid); fineFirst(() => openHouse(hid)); return; } }
   renderRivals(); go('rivals');
- if (!LS.get('ss_fine_' + me.id, false)) openAbout('rivals', true);
+ fineFirst(null);
 }
 async function acceptInvite(code) {
  const {data: rid, error} = await sb.rpc('accept_invite', {code});
@@ -458,8 +460,8 @@ function renderRivals() {
  $('hello').textContent = `Hi, ${me.name}!`;
  $('profBtn').textContent = (me.name[0] || '?').toUpperCase();
  renderPins();
- const live = rivals.filter(r => r.player_b && !r.practice).concat(rivals.filter(r => r.practice)), open = rivals.filter(r => !r.player_b);
- const activeRows = rows.filter(x => (rivals.some(r => r.id === x.rivalry) || houses.some(h => h.id === x.household)) && ['contract','match'].includes(x.data.phase));
+ const live = rivals.filter(r => r.player_b && !r.practice && !r.blocked_by).concat(rivals.filter(r => r.practice), rivals.filter(r => r.player_b && r.blocked_by)), open = rivals.filter(r => !r.player_b);
+ const activeRows = rows.filter(x => (rivals.some(r => r.id === x.rivalry && !r.blocked_by) || houses.some(h => h.id === x.household)) && ['contract','match'].includes(x.data.phase));
  const hotRows = activeRows.filter(x => statusOf(x.data, x.rivalry).hot);
  const docketRows = hotRows.concat(activeRows.filter(x => !hotRows.includes(x)));
  const n = hotRows.length;
@@ -474,11 +476,12 @@ function renderRivals() {
   const list = rows.filter(x => x.rivalry === r.id), sts = list.map(x => statusOf(x.data, r.id));
   const hot = sts.filter(s => s.hot).length, wins = list.filter(x => x.data.phase === 'verdict' && x.data.result.wp === me.id).length, losses = list.filter(x => x.data.phase === 'verdict' && x.data.result.wp !== me.id).length;
   const s2 = rivalStats(r.id), fire = s2 && s2.streak >= 2 ? ` · 🔥${s2.streakWho === me.id ? 'You' : esc(nm(s2.streakWho))} ×${s2.streak}` : '';
+  if (r.blocked_by) return `<button class="item blocked" data-r="${r.id}"><i class="sw court"></i><div><b>vs ${esc(nm(otherOf(r)))}</b><span>${r.blocked_by === me.id ? 'Blocked by you' : 'Rivalry closed'} · Record ${wins}–${losses}</span></div></button>`;
   return `<button class="item${hot ? ' hot' : ''}" data-r="${r.id}"><i class="sw court"></i><div><b>vs ${esc(nm(otherOf(r)))}${r.practice ? ' <small style="opacity:.7">(bot)</small>' : ''}</b><span>${hot ? `${hot} need${hot === 1 ? 's' : ''} you · ` : ''}Record ${wins}–${losses}${fire}</span></div></button>`;
  };
  const pend = r => `<div class="item" style="cursor:default"><i class="sw ring"></i><div style="flex:1"><b>Invite waiting</b><span>Code ${esc(r.invite_code)} · not accepted yet</span><div style="display:flex;gap:6px;margin-top:6px"><button class="link" data-copy="${esc(r.invite_code)}" style="padding:0">Copy link</button><button class="link" data-cancel="${r.id}" style="padding:0">Cancel</button></div></div></div>`;
  $('rivalList').innerHTML = live.map(card).join('') + open.map(pend).join('');
- $('inviteBtn').textContent = live.length > 1 ? 'Invite someone else' : 'Invite a real rival';
+ $('inviteBtn').textContent = live.filter(r => !r.blocked_by).length > 1 ? 'Invite someone else' : 'Invite a real rival';
  renderHouseList();
  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
  $('installTip').textContent = standalone ? '' : 'Tip: browser menu → "Install app" to put it on your home screen.';
@@ -489,7 +492,7 @@ function startWith(rid) { curRiv = rid; cur = null;
  pending = {kind:'new', from:'main', terms:{q:'', cat:'court', stake:'loser_picks', custom:'', game:LS.get('ss_defgame','rps'), type:'idk'}, catPicked:false, typePicked:false};
  renderDraft(); go('draft'); }
 $('startBtn').onclick = () => {
- const opts = rivals.filter(r => r.player_b && !r.practice).concat(rivals.filter(r => r.practice)), live = opts.filter(r => !r.practice);
+ const opts = rivals.filter(r => r.player_b && !r.practice && !r.blocked_by).concat(rivals.filter(r => r.practice)), live = opts.filter(r => !r.practice);
  if (opts.length === 1) return startWith(opts[0].id);
  const box = $('pickRival');
  box.innerHTML = `<p class="pickh">Squabble with who?</p>` + opts.map(r => `<button class="item" data-start="${r.id}"><i class="sw ${r.practice ? 'ring' : 'court'}"></i><div><b>${r.practice ? 'Practice vs ' + esc(BOT_NAME) : 'vs ' + esc(nm(otherOf(r)))}</b><span>${r.practice ? 'Just for fun, stays on this phone' : 'Real rivalry'}</span></div></button>`).join('')
@@ -516,7 +519,7 @@ $('inviteBtn').onclick = async () => {
   code = newCode();
   const {data, error} = await sb.from('rivalries').insert({player_a: me.id, invite_code: code}).select().single();
   if (error) return toast('Could not create invite: ' + error.message);
-  rivals.unshift(data); renderRivals();
+  if (!rivals.some(x => x.id === data.id)) rivals.unshift(data); renderRivals();
  }
  $('invite').style.display = 'block'; $('invLink').textContent = inviteLink(code);
  $('copyInvite').onclick = () => copyInvite(code);
@@ -536,7 +539,14 @@ function renderHome() {
  const r = riv(); if (!r) { renderRivals(); return go('rivals'); }
  const p = partner();
  $('duo').textContent = `${nm(me.id)} vs ${nm(p)}`;
- $('newSq').disabled = !p;
+ const blk = r.blocked_by;
+ $('newSq').disabled = !p || !!blk;
+ $('blockNote').hidden = !blk;
+ if (blk) $('blockNote').innerHTML = blk === me.id
+  ? `<b>You blocked ${esc(nm(p))}</b>No new squabbles or appeals, and open cases are frozen. <button class="link" id="unblockBtn" style="min-height:0;padding:0">Unblock</button>`
+  : `<b>Rivalry closed</b>This rivalry isn't taking new squabbles. Old case files are still here to look back on.`;
+ $('blockBtn').hidden = !!r.practice || !p || !!blk;
+ $('blockBtn').textContent = `Block ${nm(p)}`;
  const st = rivalStats(curRiv);
  $('scoreboard').innerHTML = st ? scoreboardHTML(st) : '';
  $('stats').innerHTML = st ? statsHTML(st) : '';
@@ -557,6 +567,72 @@ $('newSq').onclick = () => {
  renderDraft(); go('draft');
 };
 
+/* ---------- report + block ---------- */
+function ask(h, p, yes) { return new Promise(res => {
+ $('askH').textContent = h; $('askP').textContent = p; $('askYes').textContent = yes; $('askModal').hidden = false;
+ const done = v => { $('askModal').hidden = true; res(v); };
+ $('askYes').onclick = () => done(true); $('askNo').onclick = () => done(false);
+ $('askModal').onclick = e => { if (e.target === $('askModal')) done(false); };
+}); }
+async function setBlock(rid, on) {
+ const {data, error} = await sb.from('rivalries').update({blocked_by: on ? me.id : null}).eq('id', rid).select().maybeSingle();
+ if (error) { toast(/blocked_by|column/i.test(error.message) ? 'Blocking needs the safety.sql update in Supabase first.' : error.message); return false; }
+ if (data) upsertRival(data, true); else { const r = rivals.find(x => x.id === rid); if (r) r.blocked_by = on ? me.id : null; }
+ return true;
+}
+$('blockBtn').onclick = async () => {
+ const n = nm(partner());
+ if (!await ask(`Block ${n}?`, `${n} won't be able to send you squabbles or appeals, and open cases freeze. They won't get a notice, but they'll see the rivalry is closed. Your old case files stay, and you can unblock anytime.`, `Block ${n}`)) return;
+ if (await setBlock(curRiv, true)) { toast(`${n} is blocked.`); renderHome(); }
+};
+$('blockNote').onclick = async e => {
+ if (!e.target.closest('#unblockBtn')) return;
+ const n = nm(partner());
+ if (!await ask(`Unblock ${n}?`, `You'll be able to squabble with ${n} again, and frozen cases pick up where they left off.`, 'Unblock')) return;
+ if (await setBlock(curRiv, false)) { toast(`${n} is unblocked.`); renderHome(); }
+};
+let repReason = '';
+function caseBlocked(row) { const r = row && row.rivalry && rivals.find(x => x.id === row.rivalry); return !!(r && r.blocked_by); }
+function showReportLink() { const row = get(cur); $('reportCase').hidden = !row || isPractice(row.id); }
+$('reportCase').onclick = () => {
+ const row = get(cur); if (!row) return;
+ const d = row.data, r = row.rivalry && rivals.find(x => x.id === row.rivalry);
+ repReason = ''; $('repNote').value = ''; $('repErr').textContent = '';
+ [...$('repReasons').children].forEach(c => c.classList.remove('on'));
+ const canBlock = r && !r.blocked_by && !r.practice;
+ $('repBlockRow').hidden = !canBlock; $('repBlock').checked = false;
+ if (canBlock) $('repBlockLbl').textContent = `Also block ${nm(otherOf(r))}`;
+ $('reportModal').hidden = false;
+};
+$('repReasons').onclick = e => { const c = e.target.closest('[data-reason]'); if (!c) return;
+ repReason = c.dataset.reason; $('repErr').textContent = ''; [...$('repReasons').children].forEach(x => x.classList.toggle('on', x === c)); };
+const closeReport = () => { $('reportModal').hidden = true; };
+$('repCancel').onclick = closeReport;
+$('reportModal').onclick = e => { if (e.target === $('reportModal')) closeReport(); };
+$('repSend').onclick = async () => {
+ if (!repReason) { $('repErr').textContent = 'Pick a reason first.'; return; }
+ const row = get(cur); if (!row) return closeReport();
+ const d = row.data, r = row.rivalry && rivals.find(x => x.id === row.rivalry);
+ const reported = d.ffa ? (d.author !== me.id ? d.author : null) : (r ? otherOf(r) : null);
+ $('repSend').disabled = true;
+ const {error} = await sb.from('reports').insert({reporter: me.id, reported, squabble: row.id, reason: repReason, note: $('repNote').value.trim() || null, snapshot: d});
+ $('repSend').disabled = false;
+ if (error) { $('repErr').textContent = /reports|relation|schema/i.test(error.message) ? 'Reports need the safety.sql update in Supabase first.' : error.message; return; }
+ const alsoBlock = !$('repBlockRow').hidden && $('repBlock').checked;
+ closeReport();
+ if (alsoBlock && await setBlock(r.id, true)) { toast(`Report sent and ${nm(otherOf(r))} is blocked.`); return toHome(); }
+ toast('Report sent. Thanks for keeping court friendly.');
+};
+$('leaveHouse').onclick = async () => {
+ const h = house(); if (!h) return;
+ if (h.id === PH) return toast('The Practice House stays. It only lives on this phone.');
+ if (!await ask(`Leave ${h.name}?`, `You'll stop seeing its group cases and standings. Someone can send you a new invite link if you want back in.`, 'Leave household')) return;
+ const {error} = await sb.from('household_members').delete().eq('household', h.id).eq('member', me.id);
+ if (error) return toast(error.message);
+ houses = houses.filter(x => x.id !== h.id); rows = rows.filter(x => x.household !== h.id); curHouse = null;
+ toast(`You left ${h.name}.`); renderRivals(); go('rivals');
+};
+
 /* ---------- route a squabble to its screen ---------- */
 function openSquabble(id) {
  cur = id; const r = get(id); if (!r) return toHome();
@@ -566,6 +642,7 @@ function openSquabble(id) {
  pending = null;
  const fresh = Date.now() - new Date(r.updated_at || 0).getTime() < 30 * 60 * 1000;
  if (d.phase === 'verdict' && fresh && LS.get('ss_seen_' + r.id + '_' + (d.matchNo || 1), 0) < completed(d).length) { go('match'); return renderMatch(); }
+ if (caseBlocked(r) && ['contract','match'].includes(d.phase)) { renderContract(d, 'frozen'); return go('contract'); }
  if (d.phase === 'contract') { renderContract(d, d.reviewer === me.id ? 'review' : 'waiting'); return go('contract'); }
  if (d.phase === 'match') { go('match'); return renderMatch(); }
  if (d.phase === 'verdict') { renderVerdict(d); return go('verdict'); }
@@ -800,6 +877,10 @@ function renderContract(d, mode) {
   a.innerHTML = `<button class="btn teal" id="aSign">Sign and play</button><button class="btn ghost" id="aRej">Object (tear it up)</button>`;
   $('aSign').onclick = ffaSign; $('aRej').onclick = ffaReject;
   $('cBack').onclick = toHome;
+ } else if (mode === 'frozen') {
+  a.className = 'acts';
+  a.innerHTML = `<div class="wait">${JD.svg(judgeOf(d))}This case is frozen because the rivalry was ${riv()?.blocked_by === me.id ? 'blocked by you' : 'closed'}.</div><button class="btn ghost" id="aHome">Back to squabbles</button>`;
+  $('aHome').onclick = toHome; $('padBox').style.display = 'none';
  } else if (mode === 'waiting') {
   a.className = 'acts';
   a.innerHTML = `<div class="wait">${JD.svg(judgeOf(d))}${esc(JD.list[judgeOf(d)].short)} is dozing on the bench. Waiting for ${esc(nm(d.reviewer))} to ${ap ? 'respond to the appeal' : 'sign'}. This updates on its own.</div><button class="btn ghost" id="aHome">Back to squabbles</button>`;
@@ -820,6 +901,7 @@ function renderContract(d, mode) {
   };
   $('aRej').onclick = rejectTerms;
  }
+ $('reportCase').hidden = true; if (mode !== 'author') showReportLink();
  requestAnimationFrame(() => pad.reset());
 }
 function viewCaseFile(id) { const r = get(id); if (!r) return; cur = id; curRiv = r.rivalry; curHouse = r.household || null; showArchive(true); }
@@ -835,7 +917,7 @@ function showArchive(fromList) {
  $('paper2').hidden = !appealed;
  if (appealed) $('paperBody2').innerHTML = docHTML({...d, mode: 'appeal'}).replace('<div class="cf-sheet">', '<div class="cf-sheet">' + closed);
  const r = d.result, sc = score(d), l = d.ffa ? r.lp : d.players.find(p => p !== r.wp);
- $('archNote').hidden = false;
+ $('archNote').hidden = false; showReportLink();
  $('archNote').innerHTML = `<b>Verdict: ${esc(nm(r.wp))} won${d.ffa ? '' : ` ${sc[r.wp]}–${sc[l]}`}</b>${esc(r.terms)}<br><small>${esc(r.ref)} · closed ${esc(whenStr(row.updated_at))}</small>`;
  go('contract');
 }
@@ -1494,10 +1576,10 @@ $('pins').onclick = async e => {
 };
 
 /* ================= the fine print ================= */
-let aboutReturn = 'rivals';
+let aboutReturn = 'rivals', aboutAfter = null;
 function openAbout(from, firstRun) { aboutReturn = from; $('aboutOk').hidden = !firstRun; $('aboutBack').hidden = !!firstRun; go('about'); }
 $('aboutBack').onclick = () => { if (aboutReturn === 'profile') return openProfile(); if (aboutReturn === 'auth') return go('auth'); renderRivals(); go('rivals'); };
-$('aboutOk').onclick = () => { LS.set('ss_fine_' + me.id, true); renderRivals(); go('rivals'); };
+$('aboutOk').onclick = () => { LS.set('ss_fine_' + me.id, true); const f = aboutAfter; aboutAfter = null; if (f) return f(); renderRivals(); go('rivals'); };
 $('openAbout').onclick = () => openAbout('profile');
 $('authAbout').onclick = () => openAbout('auth');
 
@@ -1541,6 +1623,8 @@ function showExit() { exitOpen = true; $('exitModal').hidden = false; }
 function hideExit() { exitOpen = false; $('exitModal').hidden = true; }
 addEventListener('popstate', () => {
  if (exitOpen) { hideExit(); history.back(); return; }          // second back while asking = close
+ if (!$('reportModal').hidden) { $('reportModal').hidden = true; arm(); return; }
+ if (!$('askModal').hidden) { $('askNo').click(); arm(); return; }
  if (screen === 'rivals' || screen === 'auth' || screen === 'config') { if (!LS.get('ss_askexit', true)) { history.back(); return; } showExit(); return; }
  if (screen === 'profile') { $('profBack').click(); arm(); return; }
  if (screen === 'about') { if (!$('aboutBack').hidden) $('aboutBack').click(); arm(); return; }

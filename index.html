@@ -111,11 +111,13 @@
  <div class="wrap">
   <div class="top"><button class="back" id="homeBack" aria-label="All rivalries">‹</button><h2 id="duo">Rivalry</h2></div>
   <div id="scoreboard"></div>
+  <div class="blockNote" id="blockNote" hidden></div>
   <button class="btn red big" id="newSq">Start a squabble</button>
   <div id="lists"></div>
   <div id="stats"></div>
   <div class="foot">
    <div id="myAppeals"></div>
+   <button class="link" id="blockBtn" hidden>Block</button>
   </div>
  </div>
 </section>
@@ -136,6 +138,7 @@
    <button class="btn teal" id="houseCopy" style="width:100%">Copy household invite link</button>
    <p class="note" id="houseLink" style="word-break:break-all;text-align:left"></p>
   </div>
+  <button class="link" id="leaveHouse" style="display:block;margin:14px auto 0">Leave this household</button>
  </div>
 </section>
 
@@ -159,7 +162,7 @@
    <h3>We're not responsible for the stakes</h3>
    <p>Squabble Squasher only keeps score. The people playing are responsible for what they agree to and whether they follow through. The app and its makers aren't responsible for any stake, promise, or outcome between players.</p>
    <h3>If something feels off</h3>
-   <p>Walk away from the game. If you're ever in danger, contact local emergency services.</p>
+   <p>Tap <b>Report this case</b> on any case file, block the person from your rivalry page, or leave a household. You can always just walk away from the game. If you're ever in danger, contact local emergency services.</p>
    <p class="note" style="text-align:left">This is a plain-language summary, not full legal terms. Official Terms of Service and a Privacy Policy will be added before public release.</p>
   </div>
   <button class="btn red" id="aboutOk" style="width:100%" hidden>Got it, let's play</button>
@@ -248,6 +251,7 @@
    <div class="padRow"><span id="padHint">Draw your signature with your finger</span><button id="clearPad">Clear</button></div>
   </div>
   <div class="acts" id="acts"></div>
+  <button class="link reportLink" id="reportCase" hidden>⚑ Report this case</button>
  </div>
 </section>
 
@@ -322,6 +326,28 @@
  <div class="mbox"><img src="img/judge.webp" alt="" class="mjudge"><h2>Leaving court already?</h2><p>Close Squabble Squasher?</p>
   <button class="btn teal" id="exitStay" style="width:100%">Stay</button>
   <button class="btn ghost" id="exitGo" style="width:100%;margin-top:10px">Close app</button></div>
+</div>
+<div class="modal" id="reportModal" hidden>
+ <div class="mbox" style="text-align:left">
+  <h2 style="text-align:center">Report this case</h2>
+  <p style="margin:0 0 10px">What's wrong with it? Reports are private. The other person isn't told.</p>
+  <div class="chips" id="repReasons">
+   <button class="chip" data-reason="Inappropriate or sexual">Inappropriate or sexual</button>
+   <button class="chip" data-reason="Harassment or bullying">Harassment or bullying</button>
+   <button class="chip" data-reason="Unsafe or harmful">Unsafe or harmful</button>
+   <button class="chip" data-reason="Something else">Something else</button>
+  </div>
+  <textarea id="repNote" maxlength="500" rows="3" placeholder="Anything else we should know? (optional)"></textarea>
+  <label class="tglRow" id="repBlockRow"><input type="checkbox" id="repBlock"> <span id="repBlockLbl">Also block them</span></label>
+  <p class="err" id="repErr"></p>
+  <button class="btn red" id="repSend" style="width:100%">Send report</button>
+  <button class="btn ghost" id="repCancel" style="width:100%;margin-top:10px">Cancel</button>
+ </div>
+</div>
+<div class="modal" id="askModal" hidden>
+ <div class="mbox"><img src="img/judge.webp" alt="" class="mjudge"><h2 id="askH"></h2><p id="askP"></p>
+  <button class="btn red" id="askYes" style="width:100%"></button>
+  <button class="btn ghost" id="askNo" style="width:100%;margin-top:10px">Cancel</button></div>
 </div>
 <div class="toast" id="toast" role="status"></div>
 
