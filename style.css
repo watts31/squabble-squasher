@@ -266,3 +266,33 @@ button img,button svg,.item svg{pointer-events:none}
 .cf-appeal .cf-no{color:#1d4fa0}
 
 .cf-clip{left:50%;margin-left:-13px}
+
+/* ===== Case File v2: more fun ===== */
+[data-s=contract].on::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(rgba(25,8,6,.55),rgba(25,8,6,.8)),url("img/court.webp") center top/cover no-repeat}
+[data-s=contract] .top h2,[data-s=contract] .pad label,[data-s=contract] .padRow{color:#fff7e6}
+[data-s=contract] .padRow button{color:#ffd76a}
+[data-s=contract] .back{background:#fff7e6;color:#2b2118}
+[data-s=contract] .wait{background:#fff7e6;color:#2b2118}
+.paper{background:linear-gradient(160deg,#e04a3f,#a91f17);border-color:#1e1b2e;padding:18px 10px 16px}
+.paper::after{content:"";position:absolute;inset:6px;border:2px dashed rgba(255,214,120,.75);border-radius:4px 12px 12px 12px;pointer-events:none}
+.cf-tab{background:#f5c544;color:#5a1510;border-color:#1e1b2e}
+.cf-sheet{z-index:1;transform:rotate(-1deg);border-color:#e7d8b0}
+.cf-no{display:inline-block;background:#1e1b2e;color:#fff;padding:3px 10px 2px;border-radius:4px;font-family:"Special Elite",monospace;font-size:13px;letter-spacing:2px;transform:rotate(-2deg);box-shadow:1px 2px 0 rgba(0,0,0,.25)}
+.cf-vs{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin:14px 0 6px;font-size:inherit}
+.cf-vs span{font-family:"Lilita One",sans-serif;font-size:20px;color:#fff;padding:4px 12px;border:3px solid #1e1b2e;border-radius:12px;box-shadow:0 3px 0 #1e1b2e;max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cf-vs .p1{background:#12a89c;transform:rotate(-3deg)}
+.cf-vs .p2{background:#ff6b3d;transform:rotate(3deg)}
+.cf-vs .vsb{display:grid;place-items:center;width:44px;height:44px;flex:none;background:#ffd23f;color:#c22b20;border:3px solid #1e1b2e;border-radius:50%;font-family:"Lilita One",sans-serif;font-weight:400;font-size:17px;transform:rotate(-10deg);box-shadow:0 3px 0 #1e1b2e;z-index:1}
+.cf-out div{border-style:solid;border-width:3px;box-shadow:0 3px 0 #1e1b2e}
+.cf-out .o1{background:#dcf6f2;border-color:#1e1b2e}.cf-out .o1 span{color:#0d7c73}
+.cf-out .o2{background:#ffe5dc;border-color:#1e1b2e}.cf-out .o2 span{color:#d2461c}
+.cf-foot{display:flex;gap:10px;align-items:flex-start}
+.cf-foot .cf-fine{flex:1;border-top:0}
+.cf-sticky{flex:none;width:128px;display:flex;gap:4px;align-items:flex-end;background:#ffe86b;padding:6px 6px 8px;transform:rotate(4deg);box-shadow:2px 4px 0 rgba(0,0,0,.2);margin:-4px -4px 0 0;font-size:11px;line-height:1.2;color:#2b2118}
+.cf-sticky .jimg{width:46px;flex:none;margin:0}
+.cf-sticky b{display:block;font-family:"Lilita One",sans-serif;font-weight:400;font-size:12px;color:#b3261e}
+.cf-sticky i{display:block;margin-top:2px;font-family:"Special Elite",monospace;font-style:normal}
+.cf-stamp{top:10px;right:8px;font-size:22px;background:rgba(255,253,245,.75)}
+[data-s=contract].on::before{display:none}
+[data-s=contract].on{min-height:100vh;background:linear-gradient(rgba(25,8,6,.55),rgba(25,8,6,.82)),url("img/court.webp") center top/cover no-repeat #2a120c}
+.cf-sticky{width:138px}

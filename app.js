@@ -542,25 +542,25 @@ function docHTML(d) {
  const n = Object.keys(d.sig || {}).length;
  const stamp = n >= 2 ? '<div class="cf-stamp ok">APPROVED</div>' : n === 1 ? '<div class="cf-stamp">FILED</div>' : '';
  const sig = (p, role) => `<div><div class="cf-sig">${d.sig?.[p] ? `<img alt="${esc(nm(p))}'s signature" src="${d.sig[p]}">` : ''}</div><span>${role} · ${esc(nm(p))}</span></div>`;
- const cn = d.counter ? ` · REVISION ${d.counter}` : '';
+ const cn = d.counter ? ` · REV ${d.counter}` : '';
  const trial = `${gameName(d.game)} · best of 3`;
+ const vs = (p1, p2) => `<div class="cf-vs"><span class="p1">${esc(nm(p1))}</span><b class="vsb">VS</b><span class="p2">${esc(nm(p2))}</span></div>`;
+ const sticky = line => `<div class="cf-sticky">${JD.svg('right')}<div><b>Presiding</b>Judge I.M. Wright<i>${line}</i></div></div>`;
  if (d.mode === 'appeal') {
   const by = d.appeal.by, ow = d.origWinner;
-  return `<div class="cf-tab">APPEAL</div><div class="cf-sheet cf-appeal">${CLIP}${stamp}
-   <div class="cf-head"><div><div class="cf-no">CASE #${d.no}-A${cn}</div><div class="cf-vs">${esc(nm(by))} <i>v.</i> ${esc(nm(ow))}</div></div>${JD.svg('right')}</div>
-   <div class="cf-judge">Presiding: Judge I.M. Wright</div>
+  return `<div class="cf-tab">APPEAL</div><div class="cf-sheet">${CLIP}${stamp}
+   <div class="cf-no">CASE #${d.no}-A${cn}</div>${vs(by, ow)}
    <dl class="cf-f"><dt>The dispute</dt><dd>${esc(d.q)}</dd><dt>Original verdict</dt><dd>${esc(nm(ow))} won. ${outcome(d, ow, by)}.</dd><dt>The rematch</dt><dd>${trial} · double or nothing</dd></dl>
-   <div class="cf-out"><div><span>If ${esc(nm(by))} wins the appeal</span><b>Verdict flips: ${outcome(d, by, ow)}</b></div>
-   <div><span>If ${esc(nm(ow))} wins again</span><b>Verdict stands, and ${esc(nm(by))} also has to: ${esc(d.appeal.penalty)}</b></div></div>
-   <div class="cf-fine">One appeal per verdict. No appealing the appeal. Sore losers will be noted.</div>
+   <div class="cf-out"><div class="o1"><span>If ${esc(nm(by))} wins the appeal</span><b>Verdict flips: ${outcome(d, by, ow)}</b></div>
+   <div class="o2"><span>If ${esc(nm(ow))} wins again</span><b>Verdict stands, and ${esc(nm(by))} also has to: ${esc(d.appeal.penalty)}</b></div></div>
+   <div class="cf-foot"><div class="cf-fine">One appeal per verdict. No appealing the appeal. Sore losers will be noted.</div>${sticky('"Oh, here we go…"')}</div>
    <div class="cf-sigs">${sig(by, 'Appellant')}${sig(ow, 'Respondent')}</div></div>`;
  }
  return `<div class="cf-tab">CASE FILE</div><div class="cf-sheet">${CLIP}${stamp}
-  <div class="cf-head"><div><div class="cf-no">CASE #${d.no}${cn}</div><div class="cf-vs">${esc(nm(a))} <i>v.</i> ${esc(nm(b))}</div></div>${JD.svg('right')}</div>
-  <div class="cf-judge">Presiding: Judge I.M. Wright</div>
+  <div class="cf-no">CASE #${d.no}${cn}</div>${vs(a, b)}
   <dl class="cf-f"><dt>The dispute</dt><dd>${esc(d.q)}</dd><dt>The trial</dt><dd>${trial}</dd></dl>
-  <div class="cf-out"><div><span>If ${esc(nm(a))} wins</span><b>${outcome(d, a, b)}</b></div><div><span>If ${esc(nm(b))} wins</span><b>${outcome(d, b, a)}</b></div></div>
-  <div class="cf-fine">The ruling is final. No take-backs. No sulking. Appeals: ${APPEALS_PER_MONTH} per month.</div>
+  <div class="cf-out"><div class="o1"><span>If ${esc(nm(a))} wins</span><b>${outcome(d, a, b)}</b></div><div class="o2"><span>If ${esc(nm(b))} wins</span><b>${outcome(d, b, a)}</b></div></div>
+  <div class="cf-foot"><div class="cf-fine">The ruling is final. No take-backs. No sulking. Appeals: ${APPEALS_PER_MONTH} per month.</div>${sticky('"Court is in session!"')}</div>
   <div class="cf-sigs">${sig(a, 'Plaintiff')}${sig(b, 'Defendant')}</div></div>`;
 }
 function renderContract(d, mode) {
