@@ -520,9 +520,14 @@ $('toContract').onclick = () => {
 };
 
 /* the contract as it will look once sent, built from the local edit */
+function nextCaseNo() {
+ const yy = String(new Date().getFullYear()).slice(-2); let max = 0;
+ for (const r of here()) { const m = /^(\d\d)-(\d+)$/.exec(String(r.data.no)); if (m && m[1] === yy) max = Math.max(max, +m[2]); }
+ return `${yy}-${String(max + 1).padStart(3, '0')}`;
+}
 function previewData() {
  const p = partner();
- if (pending.kind === 'new') return {...pending.terms, no: Math.floor(100 + Math.random()*900), author: me.id, players: [me.id, p], counter: 0, sig: {}, mode: 'contract'};
+ if (pending.kind === 'new') return {...pending.terms, no: pending.no || (pending.no = nextCaseNo()), author: me.id, players: [me.id, p], counter: 0, sig: {}, mode: 'contract'};
  const d = clone(get(pending.id).data);
  if (pending.kind === 'amend' || pending.kind === 'redraft') { Object.assign(d, pending.terms); d.counter = (d.counter || 0) + 1; d.mode = 'contract'; }
  if (pending.kind === 'appeal') { d.mode = 'appeal'; d.appeal = {by: me.id, penalty: pending.penalty}; d.counter = 0; }
@@ -722,7 +727,7 @@ function renderVerdict(d) {
  fn.textContent = d.appealed ? 'This verdict is final. One appeal per verdict.' : `${nm(lp)} can still appeal (${appealsLeft(lp)} left this month).`;
  $('verdictBox').classList.add('court');
  const box = $('verdictBox'); box.querySelectorAll('.conf').forEach(x => x.remove());
- const seenKey = 'ss_v_' + d.no + '_' + r.stamp + '_' + (d.matchNo || 0);
+ const seenKey = 'ss_v_' + cur + '_' + r.stamp + '_' + (d.matchNo || 0);
  if (!LS.get(seenKey, false)) { SFX.knock(.35); SFX.knock(.6); SFX.stamp(.4); if (r.wp === me.id) SFX.win(); }
  if (!LS.get(seenKey, false) && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
   LS.set(seenKey, true);
@@ -736,12 +741,12 @@ function finish(d) {
  if (d.mode !== 'appeal') {
   d.origWinner = wp; d.appealed = false;
   const jk = 'right';
-  d.result = {wp, judge: jk, quote: JD.list[jk].verdict(nm(wp)), stamp:'VERDICT', terms: vt(d, wp, lp), ref:`Re: “${d.q}” · Contract No. ${d.no} · Final ${tally}`};
+  d.result = {wp, judge: jk, quote: JD.list[jk].verdict(nm(wp)), stamp:'VERDICT', terms: vt(d, wp, lp), ref:`Re: “${d.q}” · Case #${d.no} · Final ${tally}`};
  } else {
   const by = d.appeal.by, ow = d.origWinner;
   const sg = JD.list.supreme;
-  if (wp === by) d.result = {wp: by, judge:'right', quote: sg.verdict(nm(by), true), stamp:'OVERTURNED', terms: vt(d, by, ow), ref:`Appeal granted ${tally} · Contract No. ${d.no}`};
-  else d.result = {wp: ow, judge:'right', quote: sg.verdict(nm(ow), false), stamp:'UPHELD', terms:`${vt(d, ow, by)} Per the appeal, ${nm(by)} also has to: ${d.appeal.penalty}.`, ref:`Appeal failed ${tally} · Contract No. ${d.no}`};
+  if (wp === by) d.result = {wp: by, judge:'right', quote: sg.verdict(nm(by), true), stamp:'OVERTURNED', terms: vt(d, by, ow), ref:`Appeal granted ${tally} · Case #${d.no}`};
+  else d.result = {wp: ow, judge:'right', quote: sg.verdict(nm(ow), false), stamp:'UPHELD', terms:`${vt(d, ow, by)} Per the appeal, ${nm(by)} also has to: ${d.appeal.penalty}.`, ref:`Appeal failed ${tally} · Case #${d.no}`};
   d.appealed = true; d.mode = 'contract';
  }
  d.phase = 'verdict';
