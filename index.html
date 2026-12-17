@@ -66,24 +66,28 @@
  </div>
 </section>
 
-<!-- Rivalries -->
+<!-- Main page -->
 <section data-s="rivals">
  <div class="wrap">
-  <div class="hdr"><h1>Squabble Squasher</h1></div>
-  <p class="duo" id="hello"></p>
-  <button class="btn red big" id="inviteBtn">Invite someone</button>
-  <div class="card" id="invite" style="display:none">
+  <div class="mhdr"><img src="icons/icon-192-v2.png" alt=""><div><h1>Squabble Squasher</h1><p id="hello"></p></div></div>
+  <div class="hero" id="hero"></div>
+  <button class="btn red big" id="startBtn">Start a squabble</button>
+  <div class="card" id="pickRival" style="display:none"></div>
+  <button class="btn ghost" id="practiceBtn" style="width:100%;margin-top:4px">Practice vs Bailiff Bob</button>
+  <div id="needsYou"></div>
+  <div class="sec">Your rivalries</div>
+  <div id="rivalList"></div>
+  <button class="btn teal" id="inviteBtn" style="width:100%">Invite someone</button>
+  <div class="card" id="invite" style="display:none;margin-top:12px">
    <label class="l">Invite link ready</label>
    <p style="margin:0 0 12px">Send this to the person you want to squabble with. Once they sign up, you're connected.</p>
    <button class="btn ghost" id="copyInvite" style="width:100%">Copy invite link</button>
    <p class="note" id="invLink" style="word-break:break-all;text-align:left"></p>
   </div>
-  <div id="rivalList"></div>
-  <div class="card" style="margin-top:18px">
-   <label class="l" for="codeIn">Got an invite code?</label>
-   <div style="display:flex;gap:8px"><input type="text" id="codeIn" maxlength="10" placeholder="ABCD2345" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:2px"><button class="btn teal" id="codeGo" style="flex:none">Join</button></div>
+  <details class="card" style="margin-top:14px"><summary class="l" style="cursor:pointer;margin:0">Got an invite code?</summary>
+   <div style="display:flex;gap:8px;margin-top:10px"><input type="text" id="codeIn" maxlength="10" placeholder="ABCD2345" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:2px"><button class="btn teal" id="codeGo" style="flex:none">Join</button></div>
    <p class="err" id="codeErr"></p>
-  </div>
+  </details>
   <div class="foot">
    <div id="installTip"></div>
    <button class="link" id="signOut">Sign out</button>

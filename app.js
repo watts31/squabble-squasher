@@ -330,9 +330,7 @@ async function afterSignIn(user, nameHint) {
  subscribe();
  if (location.search || location.hash) history.replaceState(null, '', location.pathname);
  if (inviteCode) { const code = inviteCode; inviteCode = null; LS.del('ss_invite'); if (await acceptInvite(code)) return; }
-  const live = rivals.filter(r => r.player_b && !r.practice);
- if (live.length === 1 && !rivals.some(r => !r.player_b)) return openRivalry(live[0].id);
- renderRivals(); go('rivals');
+  renderRivals(); go('rivals');
 }
 async function acceptInvite(code) {
  const {data: rid, error} = await sb.rpc('accept_invite', {code});
@@ -346,22 +344,50 @@ document.addEventListener('visibilitychange', async () => {
  try { await fetchAll(); refreshView(cur); } catch {}
 });
 
-/* ---------- rivalries list ---------- */
+/* ---------- main page ---------- */
 function renderRivals() {
- $('hello').textContent = `Hi, ${me.name}! Who are we squabbling with?`;
- const live = rivals.filter(r => r.player_b && !r.practice), open = rivals.filter(r => !r.player_b), pr = rivals.find(r => r.practice);
+ $('pickRival').style.display = 'none';
+ $('hello').textContent = `Hi, ${me.name}!`;
+ const live = rivals.filter(r => r.player_b && !r.practice), open = rivals.filter(r => !r.player_b);
+ const hotRows = rows.filter(x => rivals.some(r => r.id === x.rivalry) && statusOf(x.data, x.rivalry).hot);
+ const n = hotRows.length;
+ const jk = n ? 'right' : 'idk';
+ $('hero').innerHTML = JD.svg(jk) + (n
+  ? `<div><b>${n} squabble${n === 1 ? '' : 's'} need${n === 1 ? 's' : ''} you</b><span>Court is waiting on your move.</span></div>`
+  : live.length ? `<div><b>Court is adjourned</b><span>Nothing waiting on you. Start a new squabble?</span></div>`
+  : `<div><b>Welcome to court</b><span>Practice with Bailiff Bob, or invite someone to start a real rivalry.</span></div>`);
+ const item = x => { const s = statusOf(x.data, x.rivalry), r = rivals.find(v => v.id === x.rivalry);
+  return `<button class="item hot" data-id="${x.id}"><i class="sw ${esc(x.data.cat)}"></i><div><b>${esc(x.data.q)}</b><span>vs ${esc(nm(otherOf(r)))} · ${esc(s.t)}</span></div></button>`; };
+ $('needsYou').innerHTML = n ? `<div class="sec">Needs you</div>` + hotRows.slice(0, 8).map(item).join('') : '';
  const card = r => {
   const list = rows.filter(x => x.rivalry === r.id), sts = list.map(x => statusOf(x.data, r.id));
   const hot = sts.filter(s => s.hot).length, wins = list.filter(x => x.data.phase === 'verdict' && x.data.result.wp === me.id).length, losses = list.filter(x => x.data.phase === 'verdict' && x.data.result.wp !== me.id).length;
   return `<button class="item${hot ? ' hot' : ''}" data-r="${r.id}"><i class="sw court"></i><div><b>vs ${esc(nm(otherOf(r)))}</b><span>${hot ? `${hot} need${hot === 1 ? 's' : ''} you · ` : ''}Record ${wins}–${losses}</span></div></button>`;
  };
  const pend = r => `<div class="item" style="cursor:default"><i class="sw ring"></i><div style="flex:1"><b>Invite waiting</b><span>Code ${esc(r.invite_code)} · not accepted yet</span><div style="display:flex;gap:6px;margin-top:6px"><button class="link" data-copy="${esc(r.invite_code)}" style="padding:0">Copy link</button><button class="link" data-cancel="${r.id}" style="padding:0">Cancel</button></div></div></div>`;
- $('rivalList').innerHTML = `<div class="sec">Practice</div>` + card(pr).replace('<b>vs ' + esc(BOT_NAME) + '</b>', '<b>Practice vs ' + esc(BOT_NAME) + '</b>').replace('Record', 'Just for fun · Record')
-  + `<div class="sec">Your rivalries</div>` + (live.length ? live.map(card).join('') : '<p class="empty">No rivals yet. Invite someone to get started.</p>')
-  + (open.length ? `<div class="sec">Open invites</div>` + open.map(pend).join('') : '');
+ const pr = rivals.find(r => r.practice), prRows = rows.filter(x => x.rivalry === PRACTICE);
+ $('practiceBtn').textContent = prRows.length ? `Practice vs ${BOT_NAME} (${prRows.length})` : `Practice vs ${BOT_NAME}`;
+ $('rivalList').innerHTML = (live.length ? live.map(card).join('') : '<p class="empty" style="margin-bottom:12px">No rivals yet. Invite your partner, a friend or a roommate.</p>')
+  + open.map(pend).join('');
+ $('inviteBtn').textContent = live.length ? 'Invite someone else' : 'Invite someone';
  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
  $('installTip').textContent = standalone ? '' : 'Tip: browser menu → "Install app" to put it on your home screen.';
 }
+$('needsYou').onclick = e => { const b = e.target.closest('[data-id]'); if (b) openSquabble(b.dataset.id); };
+$('practiceBtn').onclick = () => openRivalry(PRACTICE);
+function startWith(rid) { curRiv = rid; cur = null;
+ pending = {kind:'new', from:'main', terms:{q:'', cat:'court', stake:'loser_picks', custom:'', game:'rps', type:'idk'}, catPicked:false, typePicked:false};
+ renderDraft(); go('draft'); }
+$('startBtn').onclick = () => {
+ const live = rivals.filter(r => r.player_b && !r.practice);
+ if (live.length === 1) return startWith(live[0].id);
+ const opts = [...live, rivals.find(r => r.practice)];
+ const box = $('pickRival');
+ box.innerHTML = `<p class="pickh">Squabble with who?</p>` + opts.map(r => `<button class="item" data-start="${r.id}"><i class="sw ${r.practice ? 'ring' : 'court'}"></i><div><b>${r.practice ? 'Practice vs ' + esc(BOT_NAME) : 'vs ' + esc(nm(otherOf(r)))}</b><span>${r.practice ? 'Just for fun, stays on this phone' : 'Real rivalry'}</span></div></button>`).join('')
+  + (live.length ? '' : '<p class="note" style="text-align:left">Invite someone below to start a real rivalry.</p>');
+ box.style.display = 'block';
+};
+$('pickRival').onclick = e => { const b = e.target.closest('[data-start]'); if (b) startWith(b.dataset.start); };
 $('rivalList').onclick = async e => {
  const r = e.target.closest('[data-r]'); if (r) return openRivalry(r.dataset.r);
  const c = e.target.closest('[data-copy]'); if (c) return copyInvite(c.dataset.copy);
@@ -456,7 +482,7 @@ $('q').addEventListener('input', () => { if (!pending) return;
  if (!pending.typePicked) { const ty = guessType({...pending.terms, q: $('q').value}); if (ty !== pending.terms.type) { readDraft(); renderDraft(); } }
  if (pending.catPicked) return; const v = $('q').value;
  for (const k in KEYS) if (KEYS[k].test(v)) { if (pending.terms.cat !== k) { readDraft(); pending.terms.cat = k; renderDraft(); } return; } });
-$('draftBack').onclick = () => { if (pending?.kind === 'new' || !cur) return toHome(); openSquabble(cur); };
+$('draftBack').onclick = () => { if (pending?.from === 'main') { curRiv = null; renderRivals(); return go('rivals'); } if (pending?.kind === 'new' || !cur) return toHome(); openSquabble(cur); };
 $('toContract').onclick = () => {
  readDraft(); const t = pending.terms;
  if (!t.q) { $('q').focus(); $('q').placeholder = 'Tell us what the squabble is'; return; }
