@@ -10,7 +10,7 @@ An installable web app (PWA) for Android and iPhone, backed by Supabase. Players
 - Practice mode: squabble against Bailiff Bob, a local bot, without inviting anyone (stays on the device)
 - Squabble contracts with configurable stakes (winner picks, loser picks, loser does it, veto, custom)
 - Sign with your finger, or amend with counter-offers until both sign
-- Rock Paper Scissors, best of 3, playable on your own time or live
+- Three games, best of 3, playable on your own time or live: Rock Paper Scissors, Quick Draw (fastest reaction after DRAW!), Stop the Bar (stop the slider closest to center)
 - Scenes that match the squabble (courtroom, food, chores, entertainment, driving, boxing ring); appeals and verdicts always happen in the courtroom
 - A bench of judges by squabble type (I.M. Wright, Matt R. O'Taste, O.R. Derr, I.D. Kare), with the Supreme Gourd hearing appeals. Placeholder art in `judges.js`
 - Appeals: 3 per person per month, double or nothing with an extra stake the other side can accept, amend or deny

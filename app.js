@@ -15,7 +15,15 @@ const STAKES = [
  ['loser_does','Loser does it','The loser handles the task.'],
  ['veto','Winner gets a veto','Loser offers 3 options, winner chooses or vetoes.'],
  ['custom','Custom terms','Write your own stakes.']];
-const GAMES = [['rps','Rock Paper Scissors','Best of 3, dramatic reveal',1],['qd','Quick Draw','Coming soon',0],['bar','Stop the Bar','Coming soon',0]];
+const GAMES = [['rps','Rock Paper Scissors','Best of 3, dramatic reveal',1],['qd','Quick Draw','Wait for DRAW!, then tap. Fastest wins',1],['bar','Stop the Bar','Stop the slider closest to the center',1]];
+const GAME_ICON = {rps:'✊', qd:'👉', bar:'🎯'};
+const has = (r, p) => r.picks[p] != null;
+const FOUL = 9999;
+function fmtMove(g, v) { if (g === 'qd') return v >= FOUL ? 'Foul!' : (v / 1000).toFixed(3) + 's'; if (g === 'bar') return v.toFixed(1) + ' off'; return v; }
+function roundWinner(d, r) { const [a, b] = d.players, va = r.picks[a], vb = r.picks[b];
+ if (va == null || vb == null || va === vb) return null;
+ if ((d.game || 'rps') === 'rps') return BEATS[va] === vb ? a : b;
+ return va < vb ? a : b; }
 const CLAUSE = {winner_picks:'The Winner shall have the sole and final say in this matter.',loser_picks:'The Loser shall make the decision. The Winner is hereby relieved of all deciding duties.',loser_does:'The Loser shall perform the task in question, promptly and without grumbling.',veto:'The Loser shall propose three (3) options. The Winner may choose one, or veto all, once.'};
 const HANDS = {rock:'✊',paper:'✋',scissors:'✌️'};
 const BEATS = {rock:'scissors',paper:'rock',scissors:'paper'};
@@ -131,14 +139,19 @@ function botTick(id) {
   if (d.phase === 'contract' && d.reviewer === BOT) {
    if (localUpdate(id, x => { x.sig[BOT] = botSig(); x.phase = 'match'; x.reviewer = null; x.rounds = [{picks:{}}]; x.matchNo = (x.matchNo || 0) + 1; })) {
     toast(d.mode === 'appeal' ? `${BOT_NAME} accepted your appeal. Double or nothing!` : `${BOT_NAME} signed. Let's play!`); refreshView(id); }
-  } else if (d.phase === 'match' && !d.rounds[d.rounds.length - 1].picks[BOT]) {
-   if (localUpdate(id, x => { const r = x.rounds[x.rounds.length - 1]; r.picks[BOT] = ['rock','paper','scissors'][Math.floor(Math.random()*3)]; resolveRound(x); })) refreshView(id);
+  } else if (d.phase === 'match' && !has(d.rounds[d.rounds.length - 1], BOT)) {
+   if (localUpdate(id, x => { const r = x.rounds[x.rounds.length - 1]; r.picks[BOT] = botMove(x.game || 'rps', x.rounds.length); resolveRound(x); })) refreshView(id);
   }
  }, 1300);
 }
+function botMove(g, n) {
+ if (g === 'qd') return Math.random() < .1 ? FOUL : 230 + Math.round(Math.random() * 220);
+ if (g === 'bar') return +(Math.random() * (10 + n * 4)).toFixed(1);
+ return ['rock','paper','scissors'][Math.floor(Math.random()*3)];
+}
 function resolveRound(d) {
  const r = d.rounds[d.rounds.length - 1];
- if (d.players.every(x => r.picks[x])) { const sc = score(d); if (d.players.some(x => sc[x] >= 2)) finish(d); else d.rounds.push({picks:{}}); }
+ if (d.players.every(x => has(r, x))) { const sc = score(d); if (d.players.some(x => sc[x] >= 2)) finish(d); else d.rounds.push({picks:{}}); }
 }
 
 function vt(d, wp, lp) {
@@ -151,11 +164,10 @@ function vt(d, wp, lp) {
 }
 function score(d) {
  const s = {}; (d.players || []).forEach(p => s[p] = 0);
- for (const r of d.rounds || []) { const [a, b] = d.players; const pa = r.picks[a], pb = r.picks[b];
-  if (!pa || !pb || pa === pb) continue; s[BEATS[pa] === pb ? a : b]++; }
+ for (const r of d.rounds || []) { const w = roundWinner(d, r); if (w) s[w]++; }
  return s;
 }
-const completed = d => (d.rounds || []).filter(r => d.players.every(p => r.picks[p]));
+const completed = d => (d.rounds || []).filter(r => d.players.every(p => has(r, p)));
 
 function statusOf(d, ridOverride) {
  const r = rivals.find(x => x.id === (ridOverride || curRiv));
@@ -168,7 +180,7 @@ function statusOf(d, ridOverride) {
  if (d.phase === 'match') {
   const rr = d.rounds[d.rounds.length-1], sc = score(d), pre = d.mode === 'appeal' ? 'Appeal match · ' : '';
   const op = d.players.find(p => p !== me.id), tally = `${sc[me.id]}–${sc[op]}`;
-  if (!rr.picks[me.id]) return {hot:1, t:`${pre}Your move (${tally})`};
+  if (!has(rr, me.id)) return {hot:1, t:`${pre}Your move (${tally})`};
   return {t:`${pre}Waiting for ${o} to pick (${tally})`};
  }
  if (d.phase === 'verdict') return {t:`${nm(d.result.wp)} won · ${d.result.stamp.toLowerCase()}`, done:1};
@@ -271,6 +283,7 @@ function refreshView(id) {
  if (['draft','appeal','sent','binding','denied'].includes(screen)) return;
  if (screen === 'contract' && (pending || ($('padBox').style.display !== 'none' && pad.has()))) return;
  if (animating) { needRender = true; return; }
+ if (screen === 'match' && (qd.state === 'wait' || qd.state === 'go' || bar.state === 'moving')) return;   // don't interrupt a turn in progress
  openSquabble(cur);
 }
 
@@ -487,7 +500,7 @@ function openSquabble(id) {
   return go('rejected');
  }
 }
-const toHome = () => { cur = null; pending = null; if (!riv()) { renderRivals(); return go('rivals'); } renderHome(); go('home'); };
+const toHome = () => { stopMinigames(); cur = null; pending = null; if (!riv()) { renderRivals(); return go('rivals'); } renderHome(); go('home'); };
 ['rejHome','mBack','vHome'].forEach(i => $(i).onclick = toHome);
 
 /* ---------- draft ---------- */
@@ -561,11 +574,15 @@ function rivalStats(rid) {
   run = x.w === prev ? run + 1 : 1; prev = x.w; st.best[x.w] = Math.max(st.best[x.w] || 0, run);
   const sc = score(x.d), l = x.d.players.find(p => p !== x.w);
   if (sc[l] === 0) st.flawless[x.w]++;
-  const first = completed(x.d).find(rr => rr.picks[x.d.players[0]] !== rr.picks[x.d.players[1]]);
-  if (first) { const [a, b] = x.d.players; const fw = BEATS[first.picks[a]] === first.picks[b] ? a : b; if (fw !== x.w) st.comebacks[x.w]++; }
+  const first = completed(x.d).map(rr => roundWinner(x.d, rr)).find(Boolean);
+  if (first && first !== x.w) st.comebacks[x.w]++;
   if (x.d.appeal && x.d.appeal.by) { st.apFiled[x.d.appeal.by]++; if (x.d.result.stamp === 'OVERTURNED') st.apWon[x.d.appeal.by]++; }
  }
- for (const x of mine) for (const rr of completed(x.data)) for (const p of P) if (rr.picks[p]) st.throws[p][rr.picks[p]]++;
+ st.fast = {[me.id]: null, [op]: null}; st.aim = {[me.id]: null, [op]: null};
+ for (const x of mine) for (const rr of completed(x.data)) for (const p of P) { const v = rr.picks[p], g = x.data.game || 'rps';
+  if (g === 'rps' && st.throws[p][v] != null) st.throws[p][v]++;
+  if (g === 'qd' && v < FOUL) st.fast[p] = st.fast[p] == null ? v : Math.min(st.fast[p], v);
+  if (g === 'bar') st.aim[p] = st.aim[p] == null ? v : Math.min(st.aim[p], v); }
  st.streak = 0; st.streakWho = null;
  for (let i = res.length - 1; i >= 0; i--) { if (st.streakWho === null) st.streakWho = res[i].w; if (res[i].w === st.streakWho) st.streak++; else break; }
  return st;
@@ -607,7 +624,7 @@ function statsHTML(st) {
   return `<tr><td>${label}</td>${v.map((x, i) => `<td${i === best ? ' class="best"' : ''}>${x}</td>`).join('')}</tr>`; };
  return `<div class="sec">Head to head</div><table class="h2h"><thead><tr><th>${st.total} case${st.total === 1 ? '' : 's'} settled</th><th>${esc(nm(me.id))}</th><th>${esc(nm(st.op))}</th></tr></thead><tbody>
   ${row('Wins', p => st.wins[p])}${row('Win rate', pct, false)}${row('Best streak', p => st.best[p])}${row('Flawless (2–0)', p => st.flawless[p])}
-  ${row('Comebacks', p => st.comebacks[p])}${row('Appeals won', p => `${st.apWon[p]} of ${st.apFiled[p]}`, false)}${row('Favorite throw', fav, false)}</tbody></table>`;
+  ${row('Comebacks', p => st.comebacks[p])}${row('Appeals won', p => `${st.apWon[p]} of ${st.apFiled[p]}`, false)}${row('Favorite throw', fav, false)}${(st.fast[me.id] != null || st.fast[st.op] != null) ? row('Fastest draw', p => st.fast[p] == null ? '–' : fmtMove('qd', st.fast[p]), false) : ''}${(st.aim[me.id] != null || st.aim[st.op] != null) ? row('Closest bar stop', p => st.aim[p] == null ? '–' : fmtMove('bar', st.aim[p]), false) : ''}</tbody></table>`;
 }
 function bragFor(d, rid) {
  const st = rivalStats(rid); if (!st) return {html: '', text: ''};
@@ -841,9 +858,9 @@ function finish(d) {
 
 /* ---------- match ---------- */
 const pips = n => [0, 1].map(i => `<i class="pip${i < n ? ' on' : ''}"></i>`).join('');
-function resetHands() {
- ['hYou','hThem'].forEach(i => { $(i).className = 'hand ' + (i === 'hYou' ? 'you' : 'them'); $(i).textContent = '✊'; });
- const g = $('gavelFx'); g.className = 'gavelFx'; $('impact').className = 'impact'; $('call').innerHTML = '';
+function resetHands(g = 'rps') {
+ ['hYou','hThem'].forEach(i => { $(i).className = 'hand ' + (i === 'hYou' ? 'you' : 'them'); $(i).textContent = GAME_ICON[g] || '✊'; });
+ const gv = $('gavelFx'); gv.className = 'gavelFx'; $('impact').className = 'impact'; $('call').innerHTML = '';
 }
 const say = t => $('call').innerHTML = `<span>${t}</span>`;
 const lockPicks = v => document.querySelectorAll('.pick').forEach(b => b.disabled = v);
@@ -871,19 +888,26 @@ async function renderMatch() {
  }
  if (d.phase === 'verdict') return openSquabble(cur);
  if (d.phase !== 'match') return openSquabble(cur);
- resetHands();
+ const g = d.game || 'rps';
+ resetHands(g);
+ $('pickRowWrap').hidden = g !== 'rps'; $('qdPanel').hidden = g !== 'qd'; $('barPanel').hidden = g !== 'bar';
+ stopMinigames();
  const r = d.rounds[d.rounds.length - 1];
- if (r.picks[me.id]) {
-  $('hYou').textContent = HANDS[r.picks[me.id]];
-  $('pickMsg').textContent = `You locked in ${r.picks[me.id]}. Waiting for ${nm(o)} to pick…`;
-  lockPicks(true);
+ const how = {rps:'Make your pick.', qd:'Tap to start, wait for DRAW!, then tap as fast as you can. Tapping early is a foul.', bar:'Tap Start, then stop the slider as close to the center line as you can.'}[g];
+ if (has(r, me.id)) {
+  const v = r.picks[me.id];
+  if (g === 'rps') $('hYou').textContent = HANDS[v];
+  $('pickMsg').textContent = g === 'rps' ? `You locked in ${v}. Waiting for ${nm(o)} to pick…` : `You scored ${fmtMove(g, v)}. Waiting for ${nm(o)}…`;
+  lockPicks(true); setPanel(g, 'done', fmtMove(g, v));
  } else {
   const sc = score(d);
-  $('pickMsg').textContent = done.length ? `Round ${done.length + 1}. You ${sc[me.id]}, ${nm(o)} ${sc[o]}. Make your pick.` : (d.mode === 'appeal' ? 'Double or nothing. Best of 3.' : 'Best of 3. Make your pick.');
-  lockPicks(false);
+  $('pickMsg').textContent = (done.length ? `Round ${done.length + 1}. You ${sc[me.id]}, ${nm(o)} ${sc[o]}. ` : (d.mode === 'appeal' ? 'Double or nothing. Best of 3. ' : 'Best of 3. ')) + how;
+  lockPicks(false); setPanel(g, 'idle');
  }
 }
 async function playRound(r, d) {
+ const g = d.game || 'rps';
+ if (g !== 'rps') return playScoreRound(r, d, g);
  const o = other(me.id), mine = r.picks[me.id], theirs = r.picks[o];
  resetHands();
  const hy = $('hYou'), ht = $('hThem');
@@ -898,6 +922,22 @@ async function playRound(r, d) {
  await gavelSwing(side, lH);
  wH.classList.add('win');
  $('pickMsg').textContent = iWin ? `${HANDS[mine]} beats ${HANDS[theirs]}. Point to you!` : `${HANDS[theirs]} beats ${HANDS[mine]}. Point to ${nm(o)}.`;
+ await wait(700);
+}
+async function playScoreRound(r, d, g) {
+ const o = other(me.id), mine = r.picks[me.id], theirs = r.picks[o];
+ resetHands(g);
+ const hy = $('hYou'), ht = $('hThem');
+ say(g === 'qd' ? 'And the times are…' : 'And the shots are…'); SFX.tick(); await wait(700); SFX.tick();
+ $('call').innerHTML = `<span class="duel">${fmtMove(g, mine)}<small>vs</small>${fmtMove(g, theirs)}</span>`; SFX.whoosh(); await wait(1100); $('call').innerHTML = '';
+ const w = roundWinner(d, r);
+ if (!w) { say('Tie!'); SFX.boing(); $('pickMsg').textContent = `Dead even at ${fmtMove(g, mine)}. Tie!`; await wait(900); return; }
+ const iWin = w === me.id;
+ const [wH, lH, side] = iWin ? [hy, ht, 'right'] : [ht, hy, 'left'];
+ await gavelSwing(side, lH);
+ wH.classList.add('win');
+ const verb = g === 'qd' ? 'faster' : 'closer';
+ $('pickMsg').textContent = iWin ? `${fmtMove(g, mine)} beats ${fmtMove(g, theirs)}. You were ${verb}! Point to you.` : `${fmtMove(g, theirs)} beats ${fmtMove(g, mine)}. ${nm(o)} was ${verb}.`;
  await wait(700);
 }
 /* the gavel appears in the middle, winds up, and swings down onto the loser's hand */
@@ -920,19 +960,58 @@ async function judgeBang() {
  SFX.knock(.18); SFX.knock(.52); SFX.bonk(.55);
  await wait(1100); $('call').innerHTML = '';
 }
-document.querySelector('.pickRow').onclick = async e => {
+async function submitMove(v) {
+ const row = await mutate(cur, d => {
+  if (d.phase !== 'match') return false;
+  const r = d.rounds[d.rounds.length - 1]; if (has(r, me.id)) return false;
+  r.picks[me.id] = v;
+  resolveRound(d);
+ });
+ if (!row) { lockPicks(false); setPanel(get(cur)?.data.game || 'rps', 'idle'); return; }
+ renderMatch();
+}
+document.querySelector('.pickRow').onclick = e => {
  const b = e.target.closest('.pick'); if (!b || b.disabled || animating) return;
  const p = b.dataset.p; lockPicks(true);
  $('hYou').textContent = HANDS[p]; $('pickMsg').textContent = `Locking in ${p}…`;
- const row = await mutate(cur, d => {
-  if (d.phase !== 'match') return false;
-  const r = d.rounds[d.rounds.length - 1]; if (r.picks[me.id]) return false;
-  r.picks[me.id] = p;
-  resolveRound(d);
- });
- if (!row) { lockPicks(false); return; }
- renderMatch();
+ submitMove(p);
 };
+
+/* ----- Quick Draw ----- */
+let qd = {state: 'idle', timer: null, t0: 0}, bar = {state: 'idle', raf: 0, pos: 0, t0: 0, period: 1400};
+function stopMinigames() { clearTimeout(qd.timer); cancelAnimationFrame(bar.raf); }
+function setPanel(g, state, text) {
+ if (g === 'qd') { qd.state = state; const b = $('qdBtn'); b.className = 'qdBtn' + (state === 'done' ? ' done' : ''); b.disabled = state === 'done' || animating;
+  b.textContent = state === 'done' ? `Your time: ${text}` : 'Tap to start'; }
+ if (g === 'bar') { bar.state = state; const b = $('barBtn'); b.disabled = state === 'done' || animating; b.textContent = state === 'done' ? `Your shot: ${text}` : 'Start';
+  if (state === 'idle') $('barMark').style.left = '0%'; }
+}
+$('qdBtn').addEventListener('pointerdown', e => {
+ e.preventDefault(); const b = $('qdBtn'); if (b.disabled || animating) return;
+ if (qd.state === 'idle') {
+  qd.state = 'wait'; b.className = 'qdBtn wait'; b.textContent = 'Wait for it…'; SFX.tick();
+  qd.timer = setTimeout(() => { qd.state = 'go'; qd.t0 = performance.now(); b.className = 'qdBtn go'; b.textContent = 'DRAW!'; SFX.knock(); }, 1500 + Math.random() * 2500);
+ } else if (qd.state === 'wait') {
+  clearTimeout(qd.timer); qd.state = 'done'; b.className = 'qdBtn done'; b.textContent = 'Too early! Foul.'; b.disabled = true; SFX.boing(); submitMove(FOUL);
+ } else if (qd.state === 'go') {
+  const ms = Math.max(1, Math.round(performance.now() - qd.t0)); qd.state = 'done'; b.className = 'qdBtn done'; b.textContent = `Your time: ${fmtMove('qd', ms)}`; b.disabled = true; SFX.bonk(); submitMove(ms);
+ }
+});
+
+/* ----- Stop the Bar ----- */
+$('barBtn').addEventListener('pointerdown', e => {
+ e.preventDefault(); const b = $('barBtn'); if (b.disabled || animating) return;
+ if (bar.state === 'idle') {
+  const n = (get(cur)?.data.rounds.length || 1) - 1;
+  bar.period = Math.max(650, 1400 * Math.pow(.82, n)); bar.state = 'moving'; bar.t0 = performance.now(); b.textContent = 'STOP!'; SFX.tick();
+  const step = now => { const ph = ((now - bar.t0) % bar.period) / bar.period; bar.pos = ph < .5 ? ph * 200 : (1 - ph) * 200;
+   $('barMark').style.left = bar.pos + '%'; if (bar.state === 'moving') bar.raf = requestAnimationFrame(step); };
+  bar.raf = requestAnimationFrame(step);
+ } else if (bar.state === 'moving') {
+  cancelAnimationFrame(bar.raf); bar.state = 'done';
+  const dist = +Math.abs(bar.pos - 50).toFixed(1); b.textContent = `Your shot: ${fmtMove('bar', dist)}`; b.disabled = true; SFX.bonk(); submitMove(dist);
+ }
+});
 
 boot();
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
