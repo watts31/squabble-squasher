@@ -357,7 +357,7 @@ function renderRivals() {
   : live.length ? `<div><b>Court is adjourned</b><span>Nothing waiting on you. Start a new squabble?</span></div>`
   : `<div><b>Welcome to court</b><span>Practice with Bailiff Bob, or invite someone to start a real rivalry.</span></div>`);
  const item = x => { const s = statusOf(x.data, x.rivalry), r = rivals.find(v => v.id === x.rivalry);
-  return `<button class="item hot" data-id="${x.id}"><i class="sw ${esc(x.data.cat)}"></i><div><b>${esc(x.data.q)}</b><span>vs ${esc(nm(otherOf(r)))} · ${esc(s.t)}</span></div></button>`; };
+  return `<button class="item hot" data-id="${x.id}"><i class="sw court"></i><div><b>${esc(x.data.q)}</b><span>vs ${esc(nm(otherOf(r)))} · ${esc(s.t)}</span></div></button>`; };
  $('needsYou').innerHTML = n ? `<div class="sec">Needs you</div>` + hotRows.slice(0, 8).map(item).join('') : '';
  const card = r => {
   const list = rows.filter(x => x.rivalry === r.id), sts = list.map(x => statusOf(x.data, r.id));
@@ -429,7 +429,7 @@ function renderHome() {
  $('newSq').disabled = !p;
  const groups = {hot: [], wait: [], done: []};
  for (const x of here()) { const s = statusOf(x.data); (s.done ? groups.done : s.hot ? groups.hot : groups.wait).push([x, s]); }
- const item = ([x, s]) => `<button class="item${s.hot ? ' hot' : ''}" data-id="${x.id}"><i class="sw ${esc(x.data.cat)}"></i><div><b>${esc(x.data.q)}</b><span>${esc(s.t)}</span></div></button>`;
+ const item = ([x, s]) => `<button class="item${s.hot ? ' hot' : ''}" data-id="${x.id}"><i class="sw court"></i><div><b>${esc(x.data.q)}</b><span>${esc(s.t)}</span></div></button>`;
  const sec = (title, list, empty) => `<div class="sec">${title}</div>` + (list.length ? list.map(item).join('') : `<p class="empty">${empty}</p>`);
  $('lists').innerHTML = (groups.hot.length ? sec('Needs you', groups.hot, '') : '')
   + sec('In progress', groups.wait, here().length ? `Nothing waiting on ${esc(nm(p))}.` : 'No squabbles yet. Start one!')
@@ -478,7 +478,7 @@ $('cats').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; 
 $('stakes').onclick = e => { const b = e.target.closest('.opt'); if (!b) return; readDraft(); pending.terms.stake = b.dataset.k; renderDraft(); if (b.dataset.k === 'custom') $('custom').focus(); };
 $('types').onclick = e => { const b = e.target.closest('.opt'); if (!b) return; readDraft(); pending.terms.type = b.dataset.k; pending.typePicked = true; renderDraft(); };
 $('games').onclick = e => { const b = e.target.closest('.opt'); if (!b || b.disabled) return; readDraft(); pending.terms.game = b.dataset.k; renderDraft(); };
-$('q').addEventListener('input', () => { if (!pending) return;
+$('q').addEventListener('input', () => { if (!pending) return; pending.catPicked = true;
  if (!pending.typePicked) { const ty = guessType({...pending.terms, q: $('q').value}); if (ty !== pending.terms.type) { readDraft(); renderDraft(); } }
  if (pending.catPicked) return; const v = $('q').value;
  for (const k in KEYS) if (KEYS[k].test(v)) { if (pending.terms.cat !== k) { readDraft(); pending.terms.cat = k; renderDraft(); } return; } });
@@ -723,7 +723,7 @@ async function renderMatch() {
  const row = get(cur); if (!row) return toHome();
  const d = row.data, o = other(me.id);
  if (animating) { needRender = true; return; }
- $('scene').className = 'scene ' + (d.mode === 'appeal' ? 'court' : (d.cat || 'court'));
+ $('scene').className = 'scene court';
  $('nYou').textContent = nm(me.id); $('nThem').textContent = nm(o);
  $('mJudge').innerHTML = JD.svg(judgeOf(d));
  $('topic').textContent = d.mode === 'appeal' || d.appeal?.by && d.phase === 'verdict' ? `Appeal: ${d.q}` : d.q;
