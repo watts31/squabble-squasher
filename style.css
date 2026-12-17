@@ -511,3 +511,9 @@ button img,button svg,.item svg{pointer-events:none}
 /* closed stamp replaces the status stamp (top right), never covers the terms */
 .cf-stamp.shut{border-color:#1e1b2e;color:#1e1b2e;animation:none}
 .cf-court{font-family:"Lilita One",sans-serif;font-size:15px;color:#2b2118;margin:6px 0 0 20px;max-width:calc(100% - 130px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* notifications */
+.pushNudge b{display:block;font-family:"Lilita One",sans-serif;font-weight:400;font-size:19px}
+.pushNudge span{display:block;font-size:14px;opacity:.85;margin-top:2px}
+.setRow small{display:block;font-size:12px;font-weight:600;opacity:.7;margin-top:2px}
+.tgl:disabled{opacity:.4}

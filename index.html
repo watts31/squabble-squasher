@@ -76,6 +76,7 @@
   <div class="card" id="pickRival" style="display:none"></div>
   <button class="btn ghost" id="practiceBtn" hidden>Practice</button>
   <div id="needsYou"></div>
+  <div class="card pushNudge" id="pushNudge" hidden><b>🔔 Get a heads-up when it's your move</b><span>We'll ping you when someone sends terms, plays, appeals, or the verdict comes in.</span><div style="display:flex;gap:8px;margin-top:10px"><button class="btn teal" id="pushYes" style="flex:1">Turn on</button><button class="btn ghost" id="pushNo" style="flex:1">Not now</button></div></div>
   <div id="pins"></div>
   <div class="sec">Your dockets</div>
   <div id="rivalList"></div>
@@ -190,6 +191,7 @@
   <div class="card" id="profStats"></div>
   <div class="card">
    <label class="l">Settings</label>
+   <div class="setRow"><span>Notifications<small id="pushNote"></small></span><button class="tgl" id="setPush" role="switch"></button></div>
    <div class="setRow"><span>Sound effects</span><button class="tgl" id="setSound" role="switch"></button></div>
    <div class="setRow"><span>Default game for new cases</span><select id="setGame"></select></div>
    <div class="setRow"><span>Ask before closing the app</span><button class="tgl" id="setExit" role="switch"></button></div>

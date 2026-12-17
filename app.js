@@ -65,7 +65,7 @@ let curRiv = null;                        // open rivalry id
 let rows = [];                            // squabbles rows (all my rivalries)
 let cur = null;                           // open squabble id
 let screen = 'loading';
-let sb = null, channel = null;
+let sb = null, channel = null, openCase = null;
 let pending = null;                       // local edit in progress {kind, id, terms, penalty}
 let animating = false, needRender = false;
 let inviteCode = null;                    // invite from the link that opened the app
@@ -353,6 +353,7 @@ async function boot() {
  const qs = new URLSearchParams(location.search);
  inviteCode = (qs.get('invite') || '').toUpperCase() || null;
  houseCode = (qs.get('house') || '').toUpperCase() || null;
+ openCase = qs.get('case') || null;
  if (houseCode) LS.set('ss_house', houseCode); else houseCode = LS.get('ss_house', null);
  if (inviteCode) LS.set('ss_invite', inviteCode); else inviteCode = LS.get('ss_invite', null);
  sb.auth.onAuthStateChange((ev, session) => {
@@ -432,7 +433,7 @@ async function afterSignIn(user, nameHint) {
  }
  me = {id: user.id, name: prof.name};
  await fetchAll();
- subscribe();
+ subscribe(); pushRefresh();
  if (location.search || location.hash) history.replaceState(history.state, '', location.pathname);
  const fineFirst = done => { if (LS.get('ss_fine_' + me.id, false)) return false; aboutAfter = done; openAbout('rivals', true); return true; };
  if (inviteCode) { const code = inviteCode; inviteCode = null; LS.del('ss_invite'); if (await acceptInvite(code)) { const rid = curRiv; fineFirst(() => openRivalry(rid)); return; } }
@@ -440,6 +441,7 @@ async function afterSignIn(user, nameHint) {
   const {data: hid, error} = await sb.rpc('join_household', {code});
   if (error) toast(error.message); else { await fetchHouses(); await fetchNames(); toast(`Welcome to ${houses.find(h => h.id === hid)?.name || 'the court'}!`); openHouse(hid); fineFirst(() => openHouse(hid)); return; } }
   renderRivals(); go('rivals');
+ if (openCase) { const id = openCase; openCase = null; if (get(id)) { if (!fineFirst(() => openSquabble(id))) openSquabble(id); return; } }
  fineFirst(null);
 }
 async function acceptInvite(code) {
@@ -459,7 +461,7 @@ function renderRivals() {
  $('pickRival').style.display = 'none';
  $('hello').textContent = `Hi, ${me.name}!`;
  $('profBtn').textContent = (me.name[0] || '?').toUpperCase();
- renderPins();
+ renderPins(); renderPushNudge();
  const live = rivals.filter(r => r.player_b && !r.practice && !r.blocked_by).concat(rivals.filter(r => r.practice), rivals.filter(r => r.player_b && r.blocked_by)), open = rivals.filter(r => !r.player_b);
  const activeRows = rows.filter(x => (rivals.some(r => r.id === x.rivalry && !r.blocked_by) || houses.some(h => h.id === x.household)) && ['contract','match'].includes(x.data.phase));
  const hotRows = activeRows.filter(x => statusOf(x.data, x.rivalry).hot);
@@ -529,7 +531,7 @@ $('codeGo').onclick = async () => {
  if (code.length < 6) { $('codeErr').textContent = 'Codes are 8 characters.'; return; }
  if (await acceptInvite(code)) $('codeIn').value = '';
 };
-$('signOut').onclick = async () => { if (channel) sb.removeChannel(channel); await sb.auth.signOut(); };
+$('signOut').onclick = async () => { await pushOff(true); if (channel) sb.removeChannel(channel); await sb.auth.signOut(); };
 
 /* ---------- one rivalry ---------- */
 let showAllSettled = false;
@@ -1606,11 +1608,65 @@ function renderProfile() {
  const w = mine.filter(x => x.data.result.wp === me.id).length;
  const pinsOwed = rows.filter(x => x.data.pin && x.data.pin.status !== 'done' && x.data.phase === 'verdict' && x.data.result.wp === me.id).length;
  $('profStats').innerHTML = `<label class="l">Your record</label><div class="pstats"><div><b>${mine.length}</b><span>cases closed</span></div><div><b>${w}</b><span>wins</span></div><div><b>${mine.length ? Math.round(w * 100 / mine.length) : 0}%</b><span>win rate</span></div></div>${pinsOwed ? `<p class="note">${pinsOwed} pinned stake${pinsOwed === 1 ? ' is' : 's are'} still owed to you.</p>` : ''}`;
+ renderPushSetting();
  $('setSound').classList.toggle('on', SFX.isOn()); $('setSound').setAttribute('aria-checked', SFX.isOn());
  $('setExit').classList.toggle('on', LS.get('ss_askexit', true)); $('setExit').setAttribute('aria-checked', LS.get('ss_askexit', true));
  const dg = LS.get('ss_defgame', 'rps');
  $('setGame').innerHTML = GAMES.map(([k, n]) => `<option value="${k}"${k === dg ? ' selected' : ''}>${GAME_ICON[k]} ${n}</option>`).join('');
 }
+/* ---------- push notifications ---------- */
+const pushOK = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const b64u = s => { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+async function pushSub() { if (!pushOK()) return null; const reg = await navigator.serviceWorker.ready; return reg.pushManager.getSubscription(); }
+async function pushOn() {
+ if (!pushOK()) { toast(isIOS ? 'On iPhone, add the app to your home screen first, then turn this on.' : "This browser can't do notifications."); return false; }
+ const perm = await Notification.requestPermission();
+ if (perm !== 'granted') { toast(perm === 'denied' ? 'Notifications are blocked. Allow them in your phone settings for this app.' : 'No problem. You can turn them on in your profile.'); return false; }
+ try {
+  let key = LS.get('ss_vapid', '');
+  if (!key) { const r = await fetch(window.SQUABBLE_CONFIG.url + '/functions/v1/push'); key = (await r.json()).publicKey; if (!key) throw new Error('no key'); LS.set('ss_vapid', key); }
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64u(key)});
+  const j = sub.toJSON();
+  const {error} = await sb.rpc('save_push', {endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth});
+  if (error) throw error;
+  LS.set('ss_push_' + me.id, true); toast("Notifications on. We'll ping you when it's your move.");
+  return true;
+ } catch (e) {
+  console.warn('push setup', e);
+  toast(/save_push|function|schema/i.test(e.message || '') || e instanceof TypeError ? 'Notifications need the push setup in Supabase first.' : 'Could not turn on notifications: ' + (e.message || e));
+  return false;
+ }
+}
+async function pushOff(quiet) {
+ try { const sub = await pushSub(); if (sub) { if (sb && me) await sb.rpc('drop_push', {endpoint: sub.endpoint}); await sub.unsubscribe(); } } catch {}
+ if (me) LS.set('ss_push_' + me.id, false);
+ if (!quiet) toast('Notifications off.');
+}
+async function renderPushSetting() {
+ const t = $('setPush'), note = $('pushNote');
+ if (!pushOK()) { t.disabled = true; t.classList.remove('on'); note.textContent = isIOS ? 'iPhone: add to home screen first' : 'Not supported in this browser'; return; }
+ const on = Notification.permission === 'granted' && !!(await pushSub()) && LS.get('ss_push_' + me.id, false);
+ t.disabled = false; t.classList.toggle('on', on); t.setAttribute('aria-checked', on);
+ note.textContent = Notification.permission === 'denied' ? 'Blocked in phone settings' : on ? 'Your move, new terms, verdicts' : '';
+}
+$('setPush').onclick = async () => { $('setPush').disabled = true; if ($('setPush').classList.contains('on')) await pushOff(); else await pushOn(); renderPushSetting(); };
+function renderPushNudge() {
+ const show = pushOK() && Notification.permission === 'default' && !LS.get('ss_push_' + me.id, false) && !LS.get('ss_pushnudge_' + me.id, false) && rivals.some(r => r.player_b && !r.practice) ;
+ $('pushNudge').hidden = !show;
+}
+$('pushYes').onclick = async () => { $('pushNudge').hidden = true; await pushOn(); };
+$('pushNo').onclick = () => { LS.set('ss_pushnudge_' + me.id, true); $('pushNudge').hidden = true; toast('You can turn notifications on anytime in your profile.'); };
+// keep this phone's subscription attached to whoever is signed in
+async function pushRefresh() { try { if (pushOK() && Notification.permission === 'granted' && LS.get('ss_push_' + me.id, false)) { const sub = await pushSub(); if (sub) { const j = sub.toJSON(); await sb.rpc('save_push', {endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth}); } } } catch {} }
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', async ev => {
+ const m = ev.data || {}; if (!me) return;
+ if (m.type === 'open' && m.case) { try { if (!get(m.case)) await fetchRow(m.case); } catch {} if (get(m.case)) openSquabble(m.case); }
+ if (m.type === 'push' && m.case !== cur && m.title) { SFX.paper(); toast(m.title); }
+});
+
 $('setSound').onclick = () => { const on = SFX.toggle(); $('setSound').classList.toggle('on', on); $('setSound').setAttribute('aria-checked', on); };
 $('setExit').onclick = () => { const on = !LS.get('ss_askexit', true); LS.set('ss_askexit', on); $('setExit').classList.toggle('on', on); $('setExit').setAttribute('aria-checked', on); };
 $('setGame').onchange = () => { LS.set('ss_defgame', $('setGame').value); toast('Default game saved.'); };
