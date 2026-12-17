@@ -1,7 +1,7 @@
 /* Judge cast — placeholder art, easy to swap later */
 window.JUDGES = (() => {
   const J = {
-    right:   {name:'Judge I.M. Wright Squash', short:'I.M. Wright', type:'Who\'s right?', blurb:'Facts, "I never said that", who remembered it correctly',
+    right:   {name:'Judge I.M. Wright', short:'I.M. Wright', type:'Who\'s right?', blurb:'Facts, "I never said that", who remembered it correctly',
               body:'#f0a24a', shade:'#d98a33', shape:'butternut', wig:'#f4f1ea', eyes:'glasses', mouth:'frown', brows:'stern',
               open:'Court is in session. I.M. Wright presiding.', verdict:w => `The facts are in. ${w} is right.`},
     taste:   {name:'Judge Matt R. O\'Taste', short:'Matt R. O\'Taste', type:'Matter of taste', blurb:'Dinner, movies, paint colors: opinions',
