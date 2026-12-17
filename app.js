@@ -21,6 +21,15 @@ const HANDS = {rock:'✊',paper:'✋',scissors:'✌️'};
 const BEATS = {rock:'scissors',paper:'rock',scissors:'paper'};
 const PEN = ['Do the dishes too','Give a 10-minute back rub','Make breakfast tomorrow','Take out the trash all week'];
 const APPEALS_PER_MONTH = 3;
+const JD = window.JUDGES;
+const TYPES = ['right','taste','chores','idk'];
+function guessType(t) {
+ if (/right|wrong|said|true|correct|fact|actually|remember|told|lie|never/i.test(t.q)) return 'right';
+ if (t.stake === 'loser_does' || t.cat === 'chores') return 'chores';
+ if (t.stake === 'loser_picks') return 'idk';
+ return 'taste';
+}
+const judgeOf = d => d.mode === 'appeal' ? 'supreme' : (d.type || 'taste');
 
 /* ---------- local storage ---------- */
 const LS = {
@@ -247,7 +256,7 @@ $('leaveRoom').onclick = () => {
  LS.del('ss_room'); roomCode = null; room = null; rows = []; if (channel) sb.removeChannel(channel); go('setup');
 };
 $('newSq').onclick = () => {
- pending = {kind:'new', terms:{q:'', cat:'food', stake:'loser_picks', custom:'', game:'rps'}, catPicked:false};
+ pending = {kind:'new', terms:{q:'', cat:'food', stake:'loser_picks', custom:'', game:'rps', type:'idk'}, catPicked:false, typePicked:false};
  renderDraft(); go('draft');
 };
 
@@ -274,6 +283,8 @@ function renderDraft() {
  $('amendTag').style.display = pending.kind === 'amend' ? 'inline-block' : 'none';
  $('q').value = t.q; $('custom').value = t.custom;
  $('cats').innerHTML = CATS.map(([k, n]) => `<button class="chip${t.cat === k ? ' on' : ''}" data-k="${k}">${n}</button>`).join('');
+ if (!pending.typePicked) t.type = guessType(t);
+ $('types').innerHTML = TYPES.map(k => { const j = JD.list[k]; return `<button class="opt${t.type === k ? ' on' : ''}" data-k="${k}"><span class="jm">${JD.svg(k)}</span><div><b>${j.type}</b><span>${j.blurb}. Judge: ${esc(j.short)}</span></div></button>`; }).join('');
  $('stakes').innerHTML = STAKES.map(([k, n, s]) => `<button class="opt${t.stake === k ? ' on' : ''}" data-k="${k}"><i class="dot"></i><div><b>${n}</b><span>${s}</span></div></button>`).join('');
  $('games').innerHTML = GAMES.map(([k, n, s, ok]) => `<button class="opt${t.game === k ? ' on' : ''}" data-k="${k}"${ok ? '' : ' disabled'}><i class="dot"></i><div><b>${n}</b><span>${s}</span></div></button>`).join('');
  $('customWrap').style.display = t.stake === 'custom' ? 'block' : 'none';
@@ -282,8 +293,11 @@ function renderDraft() {
 const readDraft = () => { pending.terms.q = $('q').value.trim(); pending.terms.custom = $('custom').value.trim(); };
 $('cats').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; readDraft(); pending.terms.cat = b.dataset.k; pending.catPicked = true; renderDraft(); };
 $('stakes').onclick = e => { const b = e.target.closest('.opt'); if (!b) return; readDraft(); pending.terms.stake = b.dataset.k; renderDraft(); if (b.dataset.k === 'custom') $('custom').focus(); };
+$('types').onclick = e => { const b = e.target.closest('.opt'); if (!b) return; readDraft(); pending.terms.type = b.dataset.k; pending.typePicked = true; renderDraft(); };
 $('games').onclick = e => { const b = e.target.closest('.opt'); if (!b || b.disabled) return; readDraft(); pending.terms.game = b.dataset.k; renderDraft(); };
-$('q').addEventListener('input', () => { if (!pending || pending.catPicked) return; const v = $('q').value;
+$('q').addEventListener('input', () => { if (!pending) return;
+ if (!pending.typePicked) { const ty = guessType({...pending.terms, q: $('q').value}); if (ty !== pending.terms.type) { readDraft(); renderDraft(); } }
+ if (pending.catPicked) return; const v = $('q').value;
  for (const k in KEYS) if (KEYS[k].test(v)) { if (pending.terms.cat !== k) { readDraft(); pending.terms.cat = k; renderDraft(); } return; } });
 $('draftBack').onclick = () => { if (pending?.kind === 'new' || !cur) return toHome(); openSquabble(cur); };
 $('toContract').onclick = () => {
@@ -305,13 +319,15 @@ function previewData() {
 }
 
 /* ---------- contract ---------- */
+function benchHTML(d) { const k = judgeOf(d), j = JD.list[k];
+ return `<div class="bench">${JD.svg(k)}<div><b>Presiding: ${esc(j.name)}</b><span>“${esc(j.open)}”</span></div></div>`; }
 function docHTML(d) {
  const a = d.author, b = d.players.find(x => x !== a);
  const sigCell = p => `<div><div class="sig">${d.sig?.[p] ? `<img alt="${esc(nm(p))}'s signature" src="${d.sig[p]}">` : ''}</div><div class="sigName">${esc(nm(p))}</div></div>`;
  const cn = d.counter ? ` · counter-offer ${d.counter}` : '';
  if (d.mode === 'appeal') {
   const by = d.appeal.by, ow = d.origWinner;
-  return `<h3>Notice of Appeal</h3><div class="no">Re: Contract No. ${d.no}${cn}</div>
+  return benchHTML(d) + `<h3>Notice of Appeal</h3><div class="no">Re: Contract No. ${d.no}${cn}</div>
   <p>In the matter of <b>“${esc(d.q)}”</b>, <b>${esc(nm(ow))}</b> was declared the winner and the following verdict was entered: <i>${esc(vt(d, ow, by))}</i></p>
   <p>The appellant, <b>${esc(nm(by))}</b>, hereby appeals and requests a rematch of <b>${gameName(d.game)}</b>, double or nothing.</p>
   <p>If the appeal succeeds, the verdict is overturned and <b>${esc(nm(ow))}</b> becomes bound by the original terms.</p>
@@ -320,7 +336,7 @@ function docHTML(d) {
   <div class="sigs">${sigCell(a)}${sigCell(b)}</div>`;
  }
  const terms = d.stake === 'custom' ? 'The parties agree to the following terms: ' + esc(d.custom) + '.' : CLAUSE[d.stake];
- return `<h3>Official Squabble Contract</h3><div class="no">No. ${d.no}${cn}</div>
+ return benchHTML(d) + `<h3>Official Squabble Contract</h3><div class="no">No. ${d.no}${cn}</div>
  <p>The party of the first part, <b>${esc(nm(a))}</b>, and the party of the second part, <b>${esc(nm(b))}</b>, being unable to agree on <b>“${esc(d.q)}”</b>, hereby agree to settle the matter by a game of <b>${gameName(d.game)}</b>.</p>
  <p>${terms}</p><p>The result shall be final and binding upon both parties.</p>
  <div class="fine">Fine print: No take-backs. No sulking. Appeals are limited to ${APPEALS_PER_MONTH} per month.</div>
@@ -337,7 +353,7 @@ function renderContract(d, mode) {
  $('cBack').onclick = () => { if (mode === 'author') { pending.kind.startsWith('appeal') ? (renderAppeal(), go('appeal')) : (renderDraft(), go('draft')); } else toHome(); };
  if (mode === 'waiting') {
   a.className = 'acts';
-  a.innerHTML = `<div class="wait">Waiting for ${esc(nm(d.reviewer))} to ${ap ? 'respond to the appeal' : 'sign'}. This updates on its own.</div><button class="btn ghost" id="aHome">Back to squabbles</button>`;
+  a.innerHTML = `<div class="wait">${JD.svg(judgeOf(d))}${esc(JD.list[judgeOf(d)].short)} is dozing on the bench. Waiting for ${esc(nm(d.reviewer))} to ${ap ? 'respond to the appeal' : 'sign'}. This updates on its own.</div><button class="btn ghost" id="aHome">Back to squabbles</button>`;
   $('aHome').onclick = toHome;
  } else if (mode === 'author') {
   a.className = 'acts';
@@ -351,7 +367,7 @@ function renderContract(d, mode) {
   $('aAmend').onclick = () => {
    const row = get(cur);
    if (ap) { pending = {kind:'appealAmend', id: cur, penalty: row.data.appeal.penalty}; renderAppeal(); go('appeal'); }
-   else { const x = row.data; pending = {kind:'amend', id: cur, terms:{q:x.q, cat:x.cat, stake:x.stake, custom:x.custom || '', game:x.game}, catPicked:true}; renderDraft(); go('draft'); }
+   else { const x = row.data; pending = {kind:'amend', id: cur, terms:{q:x.q, cat:x.cat, stake:x.stake, custom:x.custom || '', game:x.game, type:x.type || 'taste'}, catPicked:true, typePicked:true}; renderDraft(); go('draft'); }
   };
   $('aRej').onclick = rejectTerms;
  }
@@ -413,7 +429,8 @@ async function rejectTerms() {
  const isWinner = me.id === d0.origWinner;
  const row = await mutate(cur, d => { if (d.reviewer !== me.id) return false;
   d.mode = 'contract'; d.appealed = true; d.phase = 'verdict'; d.reviewer = null;
-  d.result.ref += isWinner ? ' · Appeal denied' : ' · Appeal withdrawn'; });
+  d.result.ref += isWinner ? ' · Appeal denied' : ' · Appeal withdrawn';
+  if (isWinner) { d.result.judge = 'supreme'; d.result.quote = 'Appeal denied. This court has better things to do.'; } });
  if (!row) return;
  if (isWinner) { $('denMsg').textContent = `You denied it. The verdict stands.`; go('denied'); }
  else openSquabble(cur);
@@ -421,7 +438,7 @@ async function rejectTerms() {
 $('denBack').onclick = () => openSquabble(cur);
 $('rejNew').onclick = () => {
  const x = get(cur).data;
- pending = {kind:'redraft', id: cur, terms:{q:x.q, cat:x.cat, stake:x.stake, custom:x.custom || '', game:x.game}, catPicked:true};
+ pending = {kind:'redraft', id: cur, terms:{q:x.q, cat:x.cat, stake:x.stake, custom:x.custom || '', game:x.game, type:x.type || 'taste'}, catPicked:true, typePicked:true};
  renderDraft(); go('draft');
 };
 
@@ -470,6 +487,8 @@ $('appealBtn').onclick = () => {
 /* ---------- verdict ---------- */
 function renderVerdict(d) {
  const r = d.result;
+ const jk = r.judge || d.type || 'taste';
+ $('vJudge').innerHTML = JD.svg(jk); $('vQuote').textContent = `${JD.list[jk].short}: “${r.quote || JD.list[jk].verdict(nm(r.wp))}”`;
  $('vWin').textContent = nm(r.wp); $('vTerms').textContent = r.terms; $('vRef').textContent = r.ref;
  const st = $('stamp'); st.textContent = r.stamp; st.style.animation = 'none'; void st.offsetWidth; st.style.animation = '';
  const lp = other(r.wp), ab = $('appealBtn'), fn = $('finalNote');
@@ -492,11 +511,13 @@ function finish(d) {
  const tally = `${sc[wp]}–${sc[lp]}`;
  if (d.mode !== 'appeal') {
   d.origWinner = wp; d.appealed = false;
-  d.result = {wp, stamp:'VERDICT', terms: vt(d, wp, lp), ref:`Re: “${d.q}” · Contract No. ${d.no} · Final ${tally}`};
+  const jk = d.type || 'taste';
+  d.result = {wp, judge: jk, quote: JD.list[jk].verdict(nm(wp)), stamp:'VERDICT', terms: vt(d, wp, lp), ref:`Re: “${d.q}” · Contract No. ${d.no} · Final ${tally}`};
  } else {
   const by = d.appeal.by, ow = d.origWinner;
-  if (wp === by) d.result = {wp: by, stamp:'OVERTURNED', terms: vt(d, by, ow), ref:`Appeal granted ${tally} · Contract No. ${d.no}`};
-  else d.result = {wp: ow, stamp:'UPHELD', terms:`${vt(d, ow, by)} Per the appeal, ${nm(by)} also has to: ${d.appeal.penalty}.`, ref:`Appeal failed ${tally} · Contract No. ${d.no}`};
+  const sg = JD.list.supreme;
+  if (wp === by) d.result = {wp: by, judge:'supreme', quote: sg.verdict(nm(by), true), stamp:'OVERTURNED', terms: vt(d, by, ow), ref:`Appeal granted ${tally} · Contract No. ${d.no}`};
+  else d.result = {wp: ow, judge:'supreme', quote: sg.verdict(nm(ow), false), stamp:'UPHELD', terms:`${vt(d, ow, by)} Per the appeal, ${nm(by)} also has to: ${d.appeal.penalty}.`, ref:`Appeal failed ${tally} · Contract No. ${d.no}`};
   d.appealed = true; d.mode = 'contract';
  }
  d.phase = 'verdict';
@@ -520,6 +541,7 @@ async function renderMatch() {
  if (animating) { needRender = true; return; }
  $('scene').className = 'scene ' + d.cat;
  $('nYou').textContent = nm(me.id); $('nThem').textContent = nm(o);
+ $('mJudge').innerHTML = JD.svg(judgeOf(d));
  $('topic').textContent = d.mode === 'appeal' || d.appeal?.by && d.phase === 'verdict' ? `Appeal: ${d.q}` : d.q;
  const done = completed(d), key = 'ss_seen_' + row.id + '_' + (d.matchNo || 1);
  let seen = Math.min(LS.get(key, 0), done.length);

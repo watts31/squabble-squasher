@@ -10,6 +10,7 @@ An installable web app (PWA) for Android and iPhone, backed by Supabase. No acco
 - Sign with your finger, or amend with counter-offers until both sign
 - Rock Paper Scissors, best of 3, playable on your own time or live
 - Scenes that match the squabble (food, chores, entertainment, driving, boxing ring)
+- A bench of judges by squabble type (I.M. Wright, Matt R. O'Taste, O.R. Derr, I.D. Kare), with the Supreme Gourd hearing appeals. Placeholder art in `judges.js`
 - Appeals: 3 per person per month, double or nothing with an extra stake the other side can accept, amend or deny
 
 ## Setup
@@ -23,6 +24,7 @@ With no accounts, the database policies let anyone holding the anon key read and
 
 ## Files
 - `index.html`, `style.css`, `app.js`: the app
+- `judges.js`: the judge cast (names, lines, placeholder drawings)
 - `config.js`: Supabase connection
 - `sw.js`, `manifest.webmanifest`, `icons/`: install as an app
 - `supabase/schema.sql`: database tables, policies, realtime

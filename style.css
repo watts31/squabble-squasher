@@ -159,3 +159,17 @@ input[type=text]{width:100%;min-height:50px;padding:10px 14px;font:16px Nunito,s
 .or{text-align:center;font-weight:800;opacity:.7;margin:14px 0}
 .err{color:var(--red);font-weight:800;min-height:1.5em;margin:8px 0 0}
 .back2{display:block;margin:14px auto 0}
+
+/* judges */
+.bench{display:flex;gap:12px;align-items:center;margin:0 0 12px;padding-bottom:10px;border-bottom:1px dashed rgba(43,33,24,.4)}
+.bench svg{width:70px;flex:none}
+.bench b{display:block;font-family:"Lilita One",sans-serif;font-weight:400;color:#b3261e;font-size:17px;line-height:1.1}
+.bench span{font-size:13px;font-style:italic}
+.vrow{display:flex;align-items:center;gap:12px;margin:26px 0 12px;text-align:left}
+.vj{flex:none;width:92px}.vj svg{display:block;width:100%}
+.vq{font-style:italic;font-size:15px;margin:0}
+#mJudge{position:absolute;left:50%;top:128px;transform:translateX(-50%);z-index:1;width:88px;background:rgba(253,245,225,.92);border:3px solid var(--line);border-radius:16px;padding:4px 4px 0}
+#mJudge svg{display:block;width:100%}
+.opt .jm{flex:none;width:42px;margin:-4px 0}
+.opt .jm svg{display:block;width:100%}
+.wait svg{display:block;width:90px;margin:0 auto 6px}
