@@ -31,5 +31,5 @@ Row Level Security limits every table to signed-in users, and squabbles to the t
 - `index.html`, `style.css`, `app.js`: the app
 - `judges.js`: the judge cast (names, lines, placeholder drawings)
 - `config.js`: Supabase connection
-- `sw.js`, `manifest-v2.webmanifest`, `icons/`: install as an app
+- `sw.js`, `manifest-v3.webmanifest`, `icons/`: install as an app
 - `supabase/schema.sql`: database tables, policies, realtime
