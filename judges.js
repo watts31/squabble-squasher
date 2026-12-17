@@ -54,6 +54,8 @@ window.JUDGES = (() => {
     if (m === 'yawn') s += `<ellipse cx="100" cy="132" rx="9" ry="11" fill="#7a2a1a" stroke="${ink}" stroke-width="3"/>`;
     return s;
   }
+  // Placeholder art: one judge for now (Judge I.M. Wright). The drawn cast below stays for later.
+  function img(key, cls) { return `<img class="jimg ${cls || ''}" src="img/judge.webp" alt="Judge I.M. Wright">`; }
   function svg(key, cls) {
     const j = J[key] || J.right;
     return `<svg class="${cls || ''}" viewBox="0 0 200 220" role="img" aria-label="${j.name}">
@@ -62,5 +64,5 @@ window.JUDGES = (() => {
       <path d="M86 152 L100 182 L114 152 Z" fill="#fff" stroke="${ink}" stroke-width="3"/>
       ${wig(j)}${head(j)}${face(j)}</svg>`;
   }
-  return {list: J, svg, ink};
+  return {list: J, svg: img, drawn: svg, ink};
 })();

@@ -116,7 +116,7 @@
    <input type="text" id="q" maxlength="60" placeholder="Who picks dinner tonight">
    <div class="chips" id="cats" hidden></div>
   </div>
-  <div class="card">
+  <div class="card" hidden>
    <label class="l">What kind of squabble?</label>
    <div class="opts" id="types"></div>
   </div>
@@ -172,7 +172,8 @@
 <!-- Match -->
 <section data-s="match">
  <div class="match">
-  <div class="scene food" id="scene">
+  <div class="scene court" id="scene">
+   <div class="stage" aria-hidden="true"><img class="bgimg" src="img/court.webp" alt=""><img class="stageJudge" src="img/judge.webp" alt=""></div>
    <div class="hud">
     <div class="who"><b id="nYou">You</b><div class="pips" id="pYou"></div></div>
     <div class="who" style="text-align:right"><b id="nThem">Partner</b><div class="pips" id="pThem" style="justify-content:flex-end"></div></div>

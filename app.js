@@ -29,7 +29,7 @@ function guessType(t) {
  if (t.stake === 'loser_picks') return 'idk';
  return 'taste';
 }
-const judgeOf = d => d.mode === 'appeal' ? 'supreme' : (d.type || 'taste');
+const judgeOf = d => 'right';   // one judge for now
 
 /* ---------- local storage ---------- */
 const LS = {
@@ -351,7 +351,7 @@ function renderRivals() {
  const live = rivals.filter(r => r.player_b && !r.practice), open = rivals.filter(r => !r.player_b);
  const hotRows = rows.filter(x => rivals.some(r => r.id === x.rivalry) && statusOf(x.data, x.rivalry).hot);
  const n = hotRows.length;
- const jk = n ? 'right' : 'idk';
+ const jk = 'right';
  $('hero').innerHTML = JD.svg(jk) + (n
   ? `<div><b>${n} squabble${n === 1 ? '' : 's'} need${n === 1 ? 's' : ''} you</b><span>Court is waiting on your move.</span></div>`
   : live.length ? `<div><b>Court is adjourned</b><span>Nothing waiting on you. Start a new squabble?</span></div>`
@@ -613,7 +613,7 @@ async function rejectTerms() {
  const row = await mutate(cur, d => { if (d.reviewer !== me.id) return false;
   d.mode = 'contract'; d.appealed = true; d.phase = 'verdict'; d.reviewer = null;
   d.result.ref += isWinner ? ' · Appeal denied' : ' · Appeal withdrawn';
-  if (isWinner) { d.result.judge = 'supreme'; d.result.quote = 'Appeal denied. This court has better things to do.'; } });
+  if (isWinner) { d.result.judge = 'right'; d.result.quote = 'Appeal denied. This court has better things to do.'; } });
  if (!row) return;
  if (isWinner) { $('denMsg').textContent = `You denied it. The verdict stands.`; go('denied'); }
  else openSquabble(cur);
@@ -670,7 +670,7 @@ $('appealBtn').onclick = () => {
 /* ---------- verdict ---------- */
 function renderVerdict(d) {
  const r = d.result;
- const jk = r.judge || d.type || 'taste';
+ const jk = 'right';
  $('vJudge').innerHTML = JD.svg(jk); $('vQuote').textContent = `${JD.list[jk].short}: “${r.quote || JD.list[jk].verdict(nm(r.wp))}”`;
  $('vWin').textContent = nm(r.wp); $('vTerms').textContent = r.terms; $('vRef').textContent = r.ref;
  const st = $('stamp'); st.textContent = r.stamp; st.style.animation = 'none'; void st.offsetWidth; st.style.animation = '';
@@ -695,13 +695,13 @@ function finish(d) {
  const tally = `${sc[wp]}–${sc[lp]}`;
  if (d.mode !== 'appeal') {
   d.origWinner = wp; d.appealed = false;
-  const jk = d.type || 'taste';
+  const jk = 'right';
   d.result = {wp, judge: jk, quote: JD.list[jk].verdict(nm(wp)), stamp:'VERDICT', terms: vt(d, wp, lp), ref:`Re: “${d.q}” · Contract No. ${d.no} · Final ${tally}`};
  } else {
   const by = d.appeal.by, ow = d.origWinner;
   const sg = JD.list.supreme;
-  if (wp === by) d.result = {wp: by, judge:'supreme', quote: sg.verdict(nm(by), true), stamp:'OVERTURNED', terms: vt(d, by, ow), ref:`Appeal granted ${tally} · Contract No. ${d.no}`};
-  else d.result = {wp: ow, judge:'supreme', quote: sg.verdict(nm(ow), false), stamp:'UPHELD', terms:`${vt(d, ow, by)} Per the appeal, ${nm(by)} also has to: ${d.appeal.penalty}.`, ref:`Appeal failed ${tally} · Contract No. ${d.no}`};
+  if (wp === by) d.result = {wp: by, judge:'right', quote: sg.verdict(nm(by), true), stamp:'OVERTURNED', terms: vt(d, by, ow), ref:`Appeal granted ${tally} · Contract No. ${d.no}`};
+  else d.result = {wp: ow, judge:'right', quote: sg.verdict(nm(ow), false), stamp:'UPHELD', terms:`${vt(d, ow, by)} Per the appeal, ${nm(by)} also has to: ${d.appeal.penalty}.`, ref:`Appeal failed ${tally} · Contract No. ${d.no}`};
   d.appealed = true; d.mode = 'contract';
  }
  d.phase = 'verdict';
