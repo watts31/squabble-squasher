@@ -1,0 +1,579 @@
+/* Squabble Squasher — app logic (Supabase backend, no accounts yet) */
+(() => {
+'use strict';
+const $ = i => document.getElementById(i);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clone = o => JSON.parse(JSON.stringify(o));
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+/* ---------- constants ---------- */
+const CATS = [['food','Food'],['chores','Chores'],['fun','Entertainment'],['drive','Driving'],['ring','Anything else']];
+const KEYS = {food:/eat|dinner|lunch|breakfast|food|pizza|restaurant|cook|order|takeout|snack|coffee/i,chores:/dish|laundry|trash|clean|vacuum|chore|mop|bathroom|dog|walk|feed|bed/i,fun:/watch|movie|show|tv|netflix|game|music|song|play|channel/i,drive:/drive|car|gas|park|errand|pick up|store|road|trip/i};
+const STAKES = [
+ ['winner_picks','Winner picks','The winner gets the final say.'],
+ ['loser_picks','Loser picks','Nobody wants to decide? The loser has to.'],
+ ['loser_does','Loser does it','The loser handles the task.'],
+ ['veto','Winner gets a veto','Loser offers 3 options, winner chooses or vetoes.'],
+ ['custom','Custom terms','Write your own stakes.']];
+const GAMES = [['rps','Rock Paper Scissors','Best of 3, dramatic reveal',1],['qd','Quick Draw','Coming soon',0],['bar','Stop the Bar','Coming soon',0]];
+const CLAUSE = {winner_picks:'The Winner shall have the sole and final say in this matter.',loser_picks:'The Loser shall make the decision. The Winner is hereby relieved of all deciding duties.',loser_does:'The Loser shall perform the task in question, promptly and without grumbling.',veto:'The Loser shall propose three (3) options. The Winner may choose one, or veto all, once.'};
+const HANDS = {rock:'✊',paper:'✋',scissors:'✌️'};
+const BEATS = {rock:'scissors',paper:'rock',scissors:'paper'};
+const PEN = ['Do the dishes too','Give a 10-minute back rub','Make breakfast tomorrow','Take out the trash all week'];
+const APPEALS_PER_MONTH = 3;
+
+/* ---------- local storage ---------- */
+const LS = {
+ get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+ set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+ del(k) { try { localStorage.removeItem(k); } catch {} }
+};
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random()*16|0; return (c === 'x' ? r : (r&3|8)).toString(16); }));
+
+/* ---------- state ---------- */
+const cfg = window.SQUABBLE_CONFIG || {};
+let me = LS.get('ss_me', null);          // {id, name}
+let roomCode = LS.get('ss_room', null);
+let room = null;                          // rooms row
+let rows = [];                            // squabbles rows
+let cur = null;                           // open squabble id
+let screen = 'loading';
+let sb = null, channel = null;
+let pending = null;                       // local edit in progress {kind, id, terms, penalty}
+let animating = false, needRender = false;
+
+/* ---------- helpers ---------- */
+function go(s) {
+ screen = s;
+ document.querySelectorAll('[data-s]').forEach(e => e.classList.toggle('on', e.dataset.s === s));
+ scrollTo(0, 0);
+}
+let toastT;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => t.style.display = 'none', 3200); }
+const partner = () => room ? Object.keys(room.players || {}).find(k => k !== me.id) : null;
+const nm = pid => pid === me.id ? (me.name || 'You') : (room?.players?.[pid]?.name || 'Partner');
+const other = pid => pid === me.id ? partner() : me.id;
+const get = id => rows.find(r => r.id === id);
+function monthKey() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0'); }
+function appealsLeft(pid) { const x = room?.appeals?.[pid]; return x && x.m === monthKey() ? Math.max(0, APPEALS_PER_MONTH - x.used) : APPEALS_PER_MONTH; }
+const gameName = k => GAMES.find(g => g[0] === k)[1];
+
+function vt(d, wp, lp) {
+ const w = nm(wp), l = nm(lp);
+ return {winner_picks:`${w} makes the call. ${l} goes along with it, no sulking.`,
+  loser_picks:`${l} has to decide. ${w} is officially off the hook.`,
+  loser_does:`${l} handles it. ${w} supervises.`,
+  veto:`${l} offers three options. ${w} chooses one, or vetoes once.`,
+  custom:`Per the terms: ${d.custom}. ${l} lost, so act accordingly.`}[d.stake];
+}
+function score(d) {
+ const s = {}; (d.players || []).forEach(p => s[p] = 0);
+ for (const r of d.rounds || []) { const [a, b] = d.players; const pa = r.picks[a], pb = r.picks[b];
+  if (!pa || !pb || pa === pb) continue; s[BEATS[pa] === pb ? a : b]++; }
+ return s;
+}
+const completed = d => (d.rounds || []).filter(r => d.players.every(p => r.picks[p]));
+
+function statusOf(d) {
+ const o = nm(other(me.id));
+ if (d.phase === 'contract') {
+  const ap = d.mode === 'appeal';
+  if (d.reviewer === me.id) return {hot:1, t: ap ? `Appeal to review from ${o}` : `${o} sent terms. Your signature needed`};
+  return {t: ap ? `Appeal filed. Waiting on ${o}` : `Waiting for ${o} to sign`};
+ }
+ if (d.phase === 'match') {
+  const r = d.rounds[d.rounds.length-1], sc = score(d), pre = d.mode === 'appeal' ? 'Appeal match · ' : '';
+  const tally = `${sc[me.id]}–${sc[other(me.id)]}`;
+  if (!r.picks[me.id]) return {hot:1, t:`${pre}Your move (${tally})`};
+  return {t:`${pre}Waiting for ${o} to pick (${tally})`};
+ }
+ if (d.phase === 'verdict') return {t:`${nm(d.result.wp)} won · ${d.result.stamp.toLowerCase()}`, done:1};
+ if (d.phase === 'rejected') return {t:`Torn up by ${nm(d.rejectedBy)}`, done:1, hot: d.rejectedBy !== me.id ? 0 : 0};
+ return {t:''};
+}
+
+/* ---------- supabase data ---------- */
+async function fetchRows() {
+ const {data, error} = await sb.from('squabbles').select('*').eq('room', roomCode).order('updated_at', {ascending:false}).limit(60);
+ if (error) { toast('Could not load squabbles: ' + error.message); return; }
+ rows = data;
+}
+async function fetchRow(id) {
+ const {data, error} = await sb.from('squabbles').select('*').eq('id', id).single();
+ if (error) throw error;
+ upsertRow(data, true); return data;
+}
+async function fetchRoom() {
+ const {data, error} = await sb.from('rooms').select('*').eq('code', roomCode).maybeSingle();
+ if (error) throw error;
+ return data;
+}
+function upsertRow(row, quiet) {
+ const i = rows.findIndex(r => r.id === row.id);
+ if (i >= 0) { if (rows[i].version > row.version) return; rows[i] = row; } else rows.unshift(row);
+ rows.sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''));
+ if (!quiet) refreshView(row.id);
+}
+async function insertRow(d) {
+ const {data, error} = await sb.from('squabbles').insert({room: roomCode, data: d, status: d.phase, version: 1}).select().single();
+ if (error) { toast('Could not send: ' + error.message); return null; }
+ upsertRow(data, true); return data;
+}
+async function mutate(id, fn) {
+ for (let i = 0; i < 4; i++) {
+  const row = i ? await fetchRow(id) : get(id);
+  if (!row) return null;
+  const d = clone(row.data);
+  if (fn(d) === false) return null;
+  const {data, error} = await sb.from('squabbles')
+   .update({data: d, version: row.version + 1, status: d.phase, updated_at: new Date().toISOString()})
+   .eq('id', id).eq('version', row.version).select();
+  if (error) { toast('Could not save: ' + error.message); return null; }
+  if (data && data.length) { upsertRow(data[0], true); return data[0]; }
+ }
+ toast('This squabble changed on the other phone. Try again.');
+ return null;
+}
+async function useAppeal() {
+ const r = await fetchRoom(); const a = r.appeals || {}; const m = monthKey();
+ const x = a[me.id] && a[me.id].m === m ? a[me.id] : {m, used:0};
+ x.used++; a[me.id] = x;
+ await sb.from('rooms').update({appeals: a}).eq('code', roomCode);
+ room.appeals = a;
+}
+function subscribe() {
+ if (channel) sb.removeChannel(channel);
+ channel = sb.channel('room-' + roomCode)
+  .on('postgres_changes', {event:'*', schema:'public', table:'squabbles', filter:'room=eq.' + roomCode}, p => { if (p.new && p.new.id) upsertRow(p.new); })
+  .on('postgres_changes', {event:'*', schema:'public', table:'rooms', filter:'code=eq.' + roomCode}, p => { if (p.new && p.new.code) { room = p.new; refreshView(); } })
+  .subscribe();
+}
+
+/* re-render whatever is on screen after remote changes, without clobbering local edits */
+function refreshView(id) {
+ if (screen === 'home') return renderHome();
+ if (!cur || (id && id !== cur)) return;
+ if (['draft','appeal','sent','binding','denied'].includes(screen)) return;
+ if (screen === 'contract' && (pending || ($('padBox').style.display !== 'none' && pad.has()))) return;
+ if (animating) { needRender = true; return; }
+ openSquabble(cur);
+}
+
+/* ---------- boot ---------- */
+async function boot() {
+ if (!cfg.url || !cfg.anonKey || /YOUR_/.test(cfg.url + cfg.anonKey)) return go('config');
+ if (!window.supabase) { toast('Could not load Supabase. Check your connection.'); return go('config'); }
+ sb = window.supabase.createClient(cfg.url, cfg.anonKey, {auth:{persistSession:false}});
+ const join = new URLSearchParams(location.search).get('join');
+ if (join) $('joinCode').value = join.toUpperCase();
+ if (me) $('myName').value = me.name;
+ if (!me || !roomCode || (join && join.toUpperCase() !== roomCode)) return go('setup');
+ await enterRoom();
+}
+async function enterRoom() {
+ go('loading');
+ try { room = await fetchRoom(); } catch (e) { toast('Could not reach Supabase: ' + e.message); return go('setup'); }
+ if (!room || !room.players?.[me.id]) { LS.del('ss_room'); roomCode = null; return go('setup'); }
+ await fetchRows();
+ subscribe();
+ if (location.search) history.replaceState(null, '', location.pathname);
+ renderHome(); go('home');
+}
+document.addEventListener('visibilitychange', async () => {
+ if (document.visibilityState !== 'visible' || !sb || !roomCode) return;
+ try { const r = await fetchRoom(); if (r) room = r; await fetchRows(); refreshView(cur); } catch {}
+});
+
+/* ---------- setup ---------- */
+function needName() {
+ const n = $('myName').value.trim();
+ if (!n) { $('setupErr').textContent = 'Add your name first.'; $('myName').focus(); return null; }
+ me = {id: me?.id || uuid(), name: n}; LS.set('ss_me', me); return n;
+}
+const CODE_CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+$('createRoom').onclick = async () => {
+ $('setupErr').textContent = ''; if (!needName()) return;
+ for (let i = 0; i < 5; i++) {
+  const code = Array.from({length:6}, () => CODE_CH[Math.floor(Math.random()*CODE_CH.length)]).join('');
+  const {error} = await sb.from('rooms').insert({code, players: {[me.id]: {name: me.name}}, appeals: {}});
+  if (!error) { roomCode = code; LS.set('ss_room', code); return enterRoom(); }
+  if (error.code !== '23505') { $('setupErr').textContent = 'Could not create room: ' + error.message; return; }
+ }
+};
+$('joinRoom').onclick = async () => {
+ $('setupErr').textContent = ''; if (!needName()) return;
+ const code = $('joinCode').value.trim().toUpperCase();
+ if (code.length !== 6) { $('setupErr').textContent = 'Room codes are 6 characters.'; return; }
+ roomCode = code;
+ let r; try { r = await fetchRoom(); } catch (e) { $('setupErr').textContent = e.message; return; }
+ if (!r) { $('setupErr').textContent = 'No room with that code.'; return; }
+ const players = r.players || {};
+ if (!players[me.id] && Object.keys(players).length >= 2) { $('setupErr').textContent = 'That room already has two players.'; return; }
+ players[me.id] = {name: me.name};
+ const {error} = await sb.from('rooms').update({players}).eq('code', code);
+ if (error) { $('setupErr').textContent = 'Could not join: ' + error.message; return; }
+ LS.set('ss_room', code); enterRoom();
+};
+
+/* ---------- home ---------- */
+function renderHome() {
+ if (!room) return;
+ const p = partner();
+ $('roomCode').textContent = roomCode;
+ $('duo').textContent = p ? `${nm(me.id)} vs ${nm(p)}` : `${nm(me.id)}, flying solo for now`;
+ $('invite').style.display = p ? 'none' : 'block';
+ const link = location.origin + location.pathname + '?join=' + roomCode;
+ $('invCode').textContent = roomCode; $('invLink').textContent = link;
+ $('newSq').disabled = !p;
+ const groups = {hot: [], wait: [], done: []};
+ for (const r of rows) { const s = statusOf(r.data); (s.done ? groups.done : s.hot ? groups.hot : groups.wait).push([r, s]); }
+ const item = ([r, s]) => `<button class="item${s.hot ? ' hot' : ''}" data-id="${r.id}"><i class="sw ${esc(r.data.cat)}"></i><div><b>${esc(r.data.q)}</b><span>${esc(s.t)}</span></div></button>`;
+ const sec = (title, list, empty) => `<div class="sec">${title}</div>` + (list.length ? list.map(item).join('') : `<p class="empty">${empty}</p>`);
+ $('lists').innerHTML = (groups.hot.length ? sec('Needs you', groups.hot, '') : '')
+  + sec('In progress', groups.wait, rows.length ? 'Nothing waiting on your partner.' : 'No squabbles yet. Start one!')
+  + (groups.done.length ? sec('Settled', groups.done.slice(0, 20), '') : '');
+ $('myAppeals').textContent = `Your appeals left this month: ${appealsLeft(me.id)} of ${APPEALS_PER_MONTH}`;
+ const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+ $('installTip').textContent = standalone ? '' : 'Tip: use your browser menu → "Add to Home screen" to install it like an app.';
+}
+$('lists').onclick = e => { const b = e.target.closest('.item'); if (b) openSquabble(b.dataset.id); };
+$('copyInvite').onclick = async () => {
+ const link = $('invLink').textContent;
+ try { await navigator.clipboard.writeText(`Let's settle our squabbles: ${link}`); toast('Invite link copied'); } catch { toast('Copy failed. Long-press the link to copy it.'); }
+};
+let leaveArmed = false;
+$('leaveRoom').onclick = () => {
+ if (!leaveArmed) { leaveArmed = true; $('leaveRoom').textContent = 'Tap again to leave this room'; setTimeout(() => { leaveArmed = false; $('leaveRoom').textContent = 'Leave room'; }, 3000); return; }
+ LS.del('ss_room'); roomCode = null; room = null; rows = []; if (channel) sb.removeChannel(channel); go('setup');
+};
+$('newSq').onclick = () => {
+ pending = {kind:'new', terms:{q:'', cat:'food', stake:'loser_picks', custom:'', game:'rps'}, catPicked:false};
+ renderDraft(); go('draft');
+};
+
+/* ---------- route a squabble to its screen ---------- */
+function openSquabble(id) {
+ cur = id; const r = get(id); if (!r) { renderHome(); return go('home'); }
+ const d = r.data;
+ pending = null;
+ if (d.phase === 'contract') { renderContract(d, d.reviewer === me.id ? 'review' : 'waiting'); return go('contract'); }
+ if (d.phase === 'match') { go('match'); return renderMatch(); }
+ if (d.phase === 'verdict') { renderVerdict(d); return go('verdict'); }
+ if (d.phase === 'rejected') {
+  $('rejMsg').textContent = d.rejectedBy === me.id ? 'You tore it up' : `${nm(d.rejectedBy)} tore it up`;
+  return go('rejected');
+ }
+}
+const toHome = () => { cur = null; pending = null; renderHome(); go('home'); };
+['rejHome','mBack','vHome'].forEach(i => $(i).onclick = toHome);
+
+/* ---------- draft ---------- */
+function renderDraft() {
+ const t = pending.terms, am = pending.kind !== 'new';
+ $('draftTitle').textContent = am ? 'Amend the terms' : 'Draft the terms';
+ $('amendTag').style.display = pending.kind === 'amend' ? 'inline-block' : 'none';
+ $('q').value = t.q; $('custom').value = t.custom;
+ $('cats').innerHTML = CATS.map(([k, n]) => `<button class="chip${t.cat === k ? ' on' : ''}" data-k="${k}">${n}</button>`).join('');
+ $('stakes').innerHTML = STAKES.map(([k, n, s]) => `<button class="opt${t.stake === k ? ' on' : ''}" data-k="${k}"><i class="dot"></i><div><b>${n}</b><span>${s}</span></div></button>`).join('');
+ $('games').innerHTML = GAMES.map(([k, n, s, ok]) => `<button class="opt${t.game === k ? ' on' : ''}" data-k="${k}"${ok ? '' : ' disabled'}><i class="dot"></i><div><b>${n}</b><span>${s}</span></div></button>`).join('');
+ $('customWrap').style.display = t.stake === 'custom' ? 'block' : 'none';
+ $('toContract').textContent = am ? 'Review the new terms' : 'Write up the contract';
+}
+const readDraft = () => { pending.terms.q = $('q').value.trim(); pending.terms.custom = $('custom').value.trim(); };
+$('cats').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; readDraft(); pending.terms.cat = b.dataset.k; pending.catPicked = true; renderDraft(); };
+$('stakes').onclick = e => { const b = e.target.closest('.opt'); if (!b) return; readDraft(); pending.terms.stake = b.dataset.k; renderDraft(); if (b.dataset.k === 'custom') $('custom').focus(); };
+$('games').onclick = e => { const b = e.target.closest('.opt'); if (!b || b.disabled) return; readDraft(); pending.terms.game = b.dataset.k; renderDraft(); };
+$('q').addEventListener('input', () => { if (!pending || pending.catPicked) return; const v = $('q').value;
+ for (const k in KEYS) if (KEYS[k].test(v)) { if (pending.terms.cat !== k) { readDraft(); pending.terms.cat = k; renderDraft(); } return; } });
+$('draftBack').onclick = () => { if (pending?.kind === 'new' || !cur) return toHome(); openSquabble(cur); };
+$('toContract').onclick = () => {
+ readDraft(); const t = pending.terms;
+ if (!t.q) { $('q').focus(); $('q').placeholder = 'Tell us what the squabble is'; return; }
+ if (t.stake === 'custom' && !t.custom) { $('custom').focus(); return; }
+ renderContract(previewData(), 'author'); go('contract');
+};
+
+/* the contract as it will look once sent, built from the local edit */
+function previewData() {
+ const p = partner();
+ if (pending.kind === 'new') return {...pending.terms, no: Math.floor(100 + Math.random()*900), author: me.id, players: [me.id, p], counter: 0, sig: {}, mode: 'contract'};
+ const d = clone(get(pending.id).data);
+ if (pending.kind === 'amend' || pending.kind === 'redraft') { Object.assign(d, pending.terms); d.counter = (d.counter || 0) + 1; d.mode = 'contract'; }
+ if (pending.kind === 'appeal') { d.mode = 'appeal'; d.appeal = {by: me.id, penalty: pending.penalty}; d.counter = 0; }
+ if (pending.kind === 'appealAmend') { d.appeal.penalty = pending.penalty; d.counter = (d.counter || 0) + 1; }
+ d.sig = {}; return d;
+}
+
+/* ---------- contract ---------- */
+function docHTML(d) {
+ const a = d.author, b = d.players.find(x => x !== a);
+ const sigCell = p => `<div><div class="sig">${d.sig?.[p] ? `<img alt="${esc(nm(p))}'s signature" src="${d.sig[p]}">` : ''}</div><div class="sigName">${esc(nm(p))}</div></div>`;
+ const cn = d.counter ? ` · counter-offer ${d.counter}` : '';
+ if (d.mode === 'appeal') {
+  const by = d.appeal.by, ow = d.origWinner;
+  return `<h3>Notice of Appeal</h3><div class="no">Re: Contract No. ${d.no}${cn}</div>
+  <p>In the matter of <b>“${esc(d.q)}”</b>, <b>${esc(nm(ow))}</b> was declared the winner and the following verdict was entered: <i>${esc(vt(d, ow, by))}</i></p>
+  <p>The appellant, <b>${esc(nm(by))}</b>, hereby appeals and requests a rematch of <b>${gameName(d.game)}</b>, double or nothing.</p>
+  <p>If the appeal succeeds, the verdict is overturned and <b>${esc(nm(ow))}</b> becomes bound by the original terms.</p>
+  <p>If the appeal fails, the verdict stands and <b>${esc(nm(by))}</b> shall also: <b>${esc(d.appeal.penalty)}</b>.</p>
+  <div class="fine">Fine print: One appeal per verdict. No appealing the appeal. Sore losers will be noted.</div>
+  <div class="sigs">${sigCell(a)}${sigCell(b)}</div>`;
+ }
+ const terms = d.stake === 'custom' ? 'The parties agree to the following terms: ' + esc(d.custom) + '.' : CLAUSE[d.stake];
+ return `<h3>Official Squabble Contract</h3><div class="no">No. ${d.no}${cn}</div>
+ <p>The party of the first part, <b>${esc(nm(a))}</b>, and the party of the second part, <b>${esc(nm(b))}</b>, being unable to agree on <b>“${esc(d.q)}”</b>, hereby agree to settle the matter by a game of <b>${gameName(d.game)}</b>.</p>
+ <p>${terms}</p><p>The result shall be final and binding upon both parties.</p>
+ <div class="fine">Fine print: No take-backs. No sulking. Appeals are limited to ${APPEALS_PER_MONTH} per month.</div>
+ <div class="sigs">${sigCell(a)}${sigCell(b)}</div>`;
+}
+function renderContract(d, mode) {
+ const ap = d.mode === 'appeal';
+ $('cTitle').textContent = ap ? 'Appeal' : 'Contract';
+ $('paperBody').innerHTML = docHTML(d);
+ $('paper').classList.toggle('sealed', Object.keys(d.sig || {}).length > 0);
+ $('padBox').style.display = mode === 'waiting' ? 'none' : 'block';
+ $('padLabel').textContent = `${nm(me.id)}, sign here`;
+ const a = $('acts');
+ $('cBack').onclick = () => { if (mode === 'author') { pending.kind.startsWith('appeal') ? (renderAppeal(), go('appeal')) : (renderDraft(), go('draft')); } else toHome(); };
+ if (mode === 'waiting') {
+  a.className = 'acts';
+  a.innerHTML = `<div class="wait">Waiting for ${esc(nm(d.reviewer))} to ${ap ? 'respond to the appeal' : 'sign'}. This updates on its own.</div><button class="btn ghost" id="aHome">Back to squabbles</button>`;
+  $('aHome').onclick = toHome;
+ } else if (mode === 'author') {
+  a.className = 'acts';
+  a.innerHTML = `<button class="btn red" id="aSend">${pending.kind === 'new' ? 'Sign, seal and send' : ap && pending.kind === 'appeal' ? 'Sign and file appeal' : 'Sign and send counter-offer'}</button>`;
+  $('aSend').onclick = sendAuthor;
+ } else {
+  const isWinner = ap && me.id === d.origWinner;
+  a.className = 'acts three';
+  a.innerHTML = `<button class="btn teal" id="aSign">${ap ? 'Accept' : 'Sign'}</button><button class="btn" id="aAmend">Amend</button><button class="btn ghost" id="aRej">${ap ? (isWinner ? 'Deny' : 'Withdraw') : 'Reject'}</button>`;
+  $('aSign').onclick = acceptTerms;
+  $('aAmend').onclick = () => {
+   const row = get(cur);
+   if (ap) { pending = {kind:'appealAmend', id: cur, penalty: row.data.appeal.penalty}; renderAppeal(); go('appeal'); }
+   else { const x = row.data; pending = {kind:'amend', id: cur, terms:{q:x.q, cat:x.cat, stake:x.stake, custom:x.custom || '', game:x.game}, catPicked:true}; renderDraft(); go('draft'); }
+  };
+  $('aRej').onclick = rejectTerms;
+ }
+ requestAnimationFrame(() => pad.reset());
+}
+function hint() { const h = $('padHint'); h.textContent = 'Signature required!'; h.style.color = 'var(--red)'; $('pad').scrollIntoView({behavior:'smooth', block:'center'}); setTimeout(() => { h.textContent = 'Draw your signature with your finger'; h.style.color = ''; }, 1800); }
+
+let sending = false;
+async function sendAuthor() {
+ if (!pad.has()) return hint();
+ if (sending) return; sending = true;
+ try {
+  const sig = pad.data(), p = partner(), k = pending.kind;
+  let row;
+  if (k === 'new') {
+   const d = previewData(); d.sig = {[me.id]: sig}; d.editor = me.id; d.reviewer = p; d.phase = 'contract'; d.appealed = false;
+   row = await insertRow(d);
+  } else if (k === 'amend' || k === 'redraft') {
+   const t = pending.terms;
+   row = await mutate(pending.id, d => { Object.assign(d, t); d.mode = 'contract'; d.counter = (d.counter || 0) + 1; d.editor = me.id; d.reviewer = other(me.id); d.sig = {[me.id]: sig}; d.phase = 'contract'; });
+  } else if (k === 'appeal') {
+   const pen = pending.penalty;
+   row = await mutate(pending.id, d => { if (d.appealed || d.phase !== 'verdict' || d.result.wp === me.id) return false;
+    d.mode = 'appeal'; d.appeal = {by: me.id, penalty: pen}; d.counter = 0; d.editor = me.id; d.reviewer = d.result.wp; d.sig = {[me.id]: sig}; d.phase = 'contract'; });
+   if (row) await useAppeal();
+  } else if (k === 'appealAmend') {
+   const pen = pending.penalty;
+   row = await mutate(pending.id, d => { if (d.reviewer !== me.id) return false; d.appeal.penalty = pen; d.counter = (d.counter || 0) + 1; d.editor = me.id; d.reviewer = other(me.id); d.sig = {[me.id]: sig}; });
+  }
+  if (!row) return;
+  cur = row.id; pending = null;
+  const ap = row.data.mode === 'appeal';
+  $('sentMsg').textContent = ap ? (k === 'appeal' ? 'Appeal filed' : 'Counter-offer sent') : (k === 'new' ? 'Sealed and sent' : 'Counter-offer sent');
+  $('sentSub').textContent = `On its way to ${nm(row.data.reviewer)}…`;
+  go('sent'); await wait(1800); openSquabble(cur);
+ } finally { sending = false; }
+}
+async function acceptTerms() {
+ if (!pad.has()) return hint();
+ const sig = pad.data();
+ const row = await mutate(cur, d => { if (d.reviewer !== me.id || d.phase !== 'contract') return false;
+  d.sig[me.id] = sig; d.phase = 'match'; d.reviewer = null; d.rounds = [{picks:{}}]; d.matchNo = (d.matchNo || 0) + 1; });
+ if (!row) return openSquabble(cur);
+ const d = row.data, ap = d.mode === 'appeal';
+ $('paperBody').innerHTML = docHTML(d); $('paper').classList.add('sealed');
+ await wait(700);
+ $('bindH').textContent = ap ? 'Appeal accepted!' : 'Contract is binding!';
+ $('bindP').textContent = ap ? `Double or nothing. If ${nm(d.appeal.by)} loses, the penalty gets added on top.` : 'Both parties signed. No take-backs.';
+ $('toMatch').textContent = ap ? 'Back to the arena' : 'Let the squashing begin';
+ go('binding');
+}
+$('toMatch').onclick = () => openSquabble(cur);
+async function rejectTerms() {
+ const d0 = get(cur).data;
+ if (d0.mode !== 'appeal') {
+  const row = await mutate(cur, d => { if (d.reviewer !== me.id) return false; d.phase = 'rejected'; d.rejectedBy = me.id; d.reviewer = null; });
+  if (row) openSquabble(cur); return;
+ }
+ const isWinner = me.id === d0.origWinner;
+ const row = await mutate(cur, d => { if (d.reviewer !== me.id) return false;
+  d.mode = 'contract'; d.appealed = true; d.phase = 'verdict'; d.reviewer = null;
+  d.result.ref += isWinner ? ' · Appeal denied' : ' · Appeal withdrawn'; });
+ if (!row) return;
+ if (isWinner) { $('denMsg').textContent = `You denied it. The verdict stands.`; go('denied'); }
+ else openSquabble(cur);
+}
+$('denBack').onclick = () => openSquabble(cur);
+$('rejNew').onclick = () => {
+ const x = get(cur).data;
+ pending = {kind:'redraft', id: cur, terms:{q:x.q, cat:x.cat, stake:x.stake, custom:x.custom || '', game:x.game}, catPicked:true};
+ renderDraft(); go('draft');
+};
+
+/* ---------- signature pad ---------- */
+const pad = (() => {
+ const c = $('pad'); let ctx, ink = false, down = false, last;
+ function reset() { ink = false; const r = c.getBoundingClientRect(); if (!r.width) return; const d = devicePixelRatio || 1;
+  c.width = r.width*d; c.height = r.height*d; ctx = c.getContext('2d'); ctx.scale(d, d);
+  ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#1d2a6b'; ink = false; }
+ const pt = e => { const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+ c.addEventListener('pointerdown', e => { if (!ctx) reset(); down = true; last = pt(e); c.setPointerCapture(e.pointerId); });
+ c.addEventListener('pointermove', e => { if (!down) return; const p = pt(e); ctx.beginPath(); ctx.moveTo(...last); ctx.lineTo(...p); ctx.stroke(); last = p; ink = true; });
+ ['pointerup','pointercancel'].forEach(t => c.addEventListener(t, () => down = false));
+ $('clearPad').onclick = reset;
+ // small JPEG keeps database rows light
+ function data() { const t = document.createElement('canvas'); t.width = 360; t.height = Math.round(360 * c.height / c.width);
+  const x = t.getContext('2d'); x.fillStyle = '#fdf5e1'; x.fillRect(0, 0, t.width, t.height); x.drawImage(c, 0, 0, t.width, t.height); return t.toDataURL('image/jpeg', .6); }
+ return {reset, has: () => ink, data};
+})();
+addEventListener('resize', () => { if (screen === 'contract' && !pad.has()) pad.reset(); });
+
+/* ---------- appeal ---------- */
+function renderAppeal() {
+ const d = get(pending.id).data, am = pending.kind === 'appealAmend';
+ const by = am ? d.appeal.by : me.id, ow = am ? d.origWinner : d.result.wp;
+ $('apTitle').textContent = am ? 'Amend the appeal' : 'File an appeal';
+ $('apTag').style.display = am ? 'inline-block' : 'none';
+ $('apSummary').textContent = `${nm(ow)} won “${d.q}”. ${vt(d, ow, by)}`;
+ $('penalty').value = pending.penalty || '';
+ $('penChips').innerHTML = PEN.map(p => `<button class="chip" data-p="${esc(p)}">${esc(p)}</button>`).join('');
+ $('apGo').textContent = am ? 'Review the new terms' : 'Write up the appeal';
+ $('apLeft').textContent = am ? 'You can change the extra stake before accepting.' : `Filing uses 1 of your ${appealsLeft(me.id)} appeals left this month.`;
+}
+$('penChips').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; $('penalty').value = b.dataset.p; };
+$('apBack').onclick = () => openSquabble(pending?.id || cur);
+$('apGo').onclick = () => {
+ const p = $('penalty').value.trim();
+ if (!p) { $('penalty').focus(); $('penalty').placeholder = 'Add a stake to appeal'; return; }
+ pending.penalty = p; renderContract(previewData(), 'author'); go('contract');
+};
+$('appealBtn').onclick = () => {
+ if (appealsLeft(me.id) <= 0) return toast('You are out of appeals this month.');
+ pending = {kind:'appeal', id: cur, penalty:''}; renderAppeal(); go('appeal');
+};
+
+/* ---------- verdict ---------- */
+function renderVerdict(d) {
+ const r = d.result;
+ $('vWin').textContent = nm(r.wp); $('vTerms').textContent = r.terms; $('vRef').textContent = r.ref;
+ const st = $('stamp'); st.textContent = r.stamp; st.style.animation = 'none'; void st.offsetWidth; st.style.animation = '';
+ const lp = other(r.wp), ab = $('appealBtn'), fn = $('finalNote');
+ const canAppeal = !d.appealed && lp === me.id;
+ ab.style.display = canAppeal ? '' : 'none';
+ ab.disabled = appealsLeft(me.id) <= 0;
+ ab.textContent = appealsLeft(me.id) > 0 ? `File an appeal (${appealsLeft(me.id)} of ${APPEALS_PER_MONTH} left)` : 'Out of appeals this month';
+ fn.style.display = canAppeal ? 'none' : 'block';
+ fn.textContent = d.appealed ? 'This verdict is final. One appeal per verdict.' : `${nm(lp)} can still appeal (${appealsLeft(lp)} left this month).`;
+ const box = $('verdictBox'); box.querySelectorAll('.conf').forEach(x => x.remove());
+ const seenKey = 'ss_v_' + d.no + '_' + r.stamp + '_' + (d.matchNo || 0);
+ if (!LS.get(seenKey, false) && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
+  LS.set(seenKey, true);
+  const cols = ['#ffc93c','#ff4a3d','#12a89c','#fff','#1e1b2e'];
+  for (let i = 0; i < 60; i++) { const c = document.createElement('i'); c.className = 'conf'; c.style.left = Math.random()*100 + '%'; c.style.background = cols[i%5]; c.style.animationDuration = (1.8 + Math.random()*2) + 's'; c.style.animationDelay = Math.random()*.6 + 's'; box.appendChild(c); }
+ }
+}
+function finish(d) {
+ const sc = score(d), [a, b] = d.players, wp = sc[a] >= 2 ? a : b, lp = wp === a ? b : a;
+ const tally = `${sc[wp]}–${sc[lp]}`;
+ if (d.mode !== 'appeal') {
+  d.origWinner = wp; d.appealed = false;
+  d.result = {wp, stamp:'VERDICT', terms: vt(d, wp, lp), ref:`Re: “${d.q}” · Contract No. ${d.no} · Final ${tally}`};
+ } else {
+  const by = d.appeal.by, ow = d.origWinner;
+  if (wp === by) d.result = {wp: by, stamp:'OVERTURNED', terms: vt(d, by, ow), ref:`Appeal granted ${tally} · Contract No. ${d.no}`};
+  else d.result = {wp: ow, stamp:'UPHELD', terms:`${vt(d, ow, by)} Per the appeal, ${nm(by)} also has to: ${d.appeal.penalty}.`, ref:`Appeal failed ${tally} · Contract No. ${d.no}`};
+  d.appealed = true; d.mode = 'contract';
+ }
+ d.phase = 'verdict';
+}
+
+/* ---------- match ---------- */
+const pips = n => [0, 1].map(i => `<i class="pip${i < n ? ' on' : ''}"></i>`).join('');
+function resetHands() {
+ ['hYou','hThem'].forEach(i => { $(i).className = 'hand ' + (i === 'hYou' ? 'you' : 'them'); $(i).textContent = '✊'; });
+ ['malYou','malThem'].forEach(i => $(i).classList.remove('hit')); $('call').innerHTML = '';
+}
+const say = t => $('call').innerHTML = `<span>${t}</span>`;
+const lockPicks = v => document.querySelectorAll('.pick').forEach(b => b.disabled = v);
+function setScore(d, upto) {
+ const part = {...d, rounds: completed(d).slice(0, upto)}, sc = score(part);
+ $('pYou').innerHTML = pips(sc[me.id]); $('pThem').innerHTML = pips(sc[other(me.id)]);
+}
+async function renderMatch() {
+ const row = get(cur); if (!row) return toHome();
+ const d = row.data, o = other(me.id);
+ if (animating) { needRender = true; return; }
+ $('scene').className = 'scene ' + d.cat;
+ $('nYou').textContent = nm(me.id); $('nThem').textContent = nm(o);
+ $('topic').textContent = d.mode === 'appeal' || d.appeal?.by && d.phase === 'verdict' ? `Appeal: ${d.q}` : d.q;
+ const done = completed(d), key = 'ss_seen_' + row.id + '_' + (d.matchNo || 1);
+ let seen = Math.min(LS.get(key, 0), done.length);
+ setScore(d, seen);
+ if (seen < done.length) {
+  animating = true; lockPicks(true);
+  for (; seen < done.length; seen++) { await playRound(done[seen], d); LS.set(key, seen + 1); setScore(d, seen + 1); await wait(1200); }
+  animating = false;
+  if (needRender) { needRender = false; return openSquabble(cur); }
+ }
+ if (d.phase === 'verdict') return openSquabble(cur);
+ if (d.phase !== 'match') return openSquabble(cur);
+ resetHands();
+ const r = d.rounds[d.rounds.length - 1];
+ if (r.picks[me.id]) {
+  $('hYou').textContent = HANDS[r.picks[me.id]];
+  $('pickMsg').textContent = `You locked in ${r.picks[me.id]}. Waiting for ${nm(o)} to pick…`;
+  lockPicks(true);
+ } else {
+  const sc = score(d);
+  $('pickMsg').textContent = done.length ? `Round ${done.length + 1}. You ${sc[me.id]}, ${nm(o)} ${sc[o]}. Make your pick.` : (d.mode === 'appeal' ? 'Double or nothing. Best of 3.' : 'Best of 3. Make your pick.');
+  lockPicks(false);
+ }
+}
+async function playRound(r, d) {
+ const o = other(me.id), mine = r.picks[me.id], theirs = r.picks[o];
+ resetHands();
+ const hy = $('hYou'), ht = $('hThem');
+ void hy.offsetWidth; hy.classList.add('shake'); ht.classList.add('shake');
+ for (const w of ['Rock…','Paper…','Scissors…']) { say(w); await wait(500); }
+ hy.classList.remove('shake'); ht.classList.remove('shake');
+ hy.textContent = HANDS[mine]; ht.textContent = HANDS[theirs]; say('SQUASH!');
+ await wait(650); $('call').innerHTML = '';
+ if (mine === theirs) { say('Tie!'); $('pickMsg').textContent = `Both picked ${mine}. Tie!`; await wait(900); return; }
+ const iWin = BEATS[mine] === theirs;
+ const [wH, lH, mal] = iWin ? [hy, ht, 'malThem'] : [ht, hy, 'malYou'];
+ wH.classList.add('win'); $(mal).classList.add('hit'); lH.classList.add('flat');
+ $('pickMsg').textContent = iWin ? `${HANDS[mine]} beats ${HANDS[theirs]}. Point to you!` : `${HANDS[theirs]} beats ${HANDS[mine]}. Point to ${nm(o)}.`;
+ await wait(1000);
+}
+document.querySelector('.pickRow').onclick = async e => {
+ const b = e.target.closest('.pick'); if (!b || b.disabled || animating) return;
+ const p = b.dataset.p; lockPicks(true);
+ $('hYou').textContent = HANDS[p]; $('pickMsg').textContent = `Locking in ${p}…`;
+ const row = await mutate(cur, d => {
+  if (d.phase !== 'match') return false;
+  const r = d.rounds[d.rounds.length - 1]; if (r.picks[me.id]) return false;
+  r.picks[me.id] = p;
+  if (d.players.every(x => r.picks[x])) { const sc = score(d); if (d.players.some(x => sc[x] >= 2)) finish(d); else d.rounds.push({picks:{}}); }
+ });
+ if (!row) { lockPicks(false); return; }
+ renderMatch();
+};
+
+boot();
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+})();

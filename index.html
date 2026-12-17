@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Squabble Squasher</title>
+<meta name="description" content="Settle everyday squabbles with a signed contract and a quick minigame.">
+<meta name="theme-color" content="#ff4a3d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;800&family=Libre+Baskerville:ital@0;1&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Not configured -->
+<section data-s="config">
+ <div class="wrap home">
+  <h1>Almost there</h1>
+  <p>This copy of Squabble Squasher isn't connected to Supabase yet. Add your Project URL and anon key to <b>config.js</b>.</p>
+ </div>
+</section>
+
+<!-- Loading -->
+<section data-s="loading" class="on"><div class="full"><h2>Loading…</h2></div></section>
+
+<!-- Setup: name + create/join room -->
+<section data-s="setup">
+ <div class="wrap">
+  <div class="home" style="padding-top:8px">
+   <div class="logo" style="width:min(200px,50vw)" aria-hidden="true">
+    <svg viewBox="0 0 200 200"><ellipse cx="100" cy="178" rx="70" ry="10" fill="#000" opacity=".15"/><g class="squish"><path d="M52 176c-4-30 10-58 48-58s52 28 48 58z" fill="#12a89c" stroke="#1e1b2e" stroke-width="5"/><circle cx="84" cy="146" r="7" fill="#fff" stroke="#1e1b2e" stroke-width="3"/><circle cx="116" cy="146" r="7" fill="#fff" stroke="#1e1b2e" stroke-width="3"/><circle cx="86" cy="147" r="3" fill="#1e1b2e"/><circle cx="114" cy="147" r="3" fill="#1e1b2e"/><path d="M88 162q12 -7 24 0" fill="none" stroke="#1e1b2e" stroke-width="4" stroke-linecap="round"/></g><g class="bonk"><rect x="128" y="40" width="14" height="110" rx="6" transform="rotate(35 135 95)" fill="#c98a4b" stroke="#1e1b2e" stroke-width="5"/><rect x="62" y="28" width="96" height="50" rx="16" transform="rotate(35 110 53)" fill="#ff4a3d" stroke="#1e1b2e" stroke-width="5"/></g></svg>
+   </div>
+   <h1>Squabble Squasher</h1>
+   <p>Settle it with a game.</p>
+  </div>
+  <div class="card">
+   <label class="l" for="myName">Your name</label>
+   <input type="text" id="myName" maxlength="16" placeholder="Christopher" autocomplete="nickname">
+  </div>
+  <div class="card">
+   <label class="l">Start fresh</label>
+   <button class="btn red" id="createRoom" style="width:100%">Create a room</button>
+   <div class="or">or join your partner</div>
+   <label class="l" for="joinCode">Room code</label>
+   <input type="text" id="joinCode" maxlength="6" placeholder="ABC123" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:3px">
+   <button class="btn teal" id="joinRoom" style="width:100%;margin-top:10px">Join room</button>
+   <p class="err" id="setupErr"></p>
+  </div>
+ </div>
+</section>
+
+<!-- Home -->
+<section data-s="home">
+ <div class="wrap">
+  <div class="hdr"><h1>Squabble Squasher</h1><span class="code" id="roomCode"></span></div>
+  <p class="duo" id="duo"></p>
+  <div class="card" id="invite" style="display:none">
+   <label class="l">Waiting for your partner</label>
+   <p style="margin:0 0 12px">Send them this link, or have them enter code <b id="invCode"></b>.</p>
+   <button class="btn ghost" id="copyInvite" style="width:100%">Copy invite link</button>
+   <p class="note" id="invLink" style="word-break:break-all;text-align:left"></p>
+  </div>
+  <button class="btn red big" id="newSq">Start a squabble</button>
+  <div id="lists"></div>
+  <div class="foot">
+   <div id="myAppeals"></div>
+   <div id="installTip" style="margin-top:6px"></div>
+   <button class="link" id="leaveRoom">Leave room</button>
+  </div>
+ </div>
+</section>
+
+<!-- Draft contract terms -->
+<section data-s="draft">
+ <div class="wrap">
+  <div class="top"><button class="back" id="draftBack" aria-label="Back">‹</button><h2 id="draftTitle">Draft the terms</h2><span class="amendTag" id="amendTag">Counter-offer</span></div>
+  <div class="card">
+   <label class="l" for="q">What's the squabble?</label>
+   <input type="text" id="q" maxlength="60" placeholder="Who picks dinner tonight">
+   <label class="l" style="margin-top:14px">Scene</label>
+   <div class="chips" id="cats"></div>
+  </div>
+  <div class="card">
+   <label class="l">What does winning mean?</label>
+   <div class="opts" id="stakes"></div>
+   <div id="customWrap"><input type="text" id="custom" maxlength="70" placeholder="Loser gives a 10-minute back rub"></div>
+  </div>
+  <div class="card">
+   <label class="l">The game</label>
+   <div class="opts" id="games"></div>
+  </div>
+  <button class="btn red" id="toContract" style="width:100%">Write up the contract</button>
+ </div>
+</section>
+
+<!-- Appeal terms -->
+<section data-s="appeal">
+ <div class="wrap">
+  <div class="top"><button class="back" id="apBack" aria-label="Back">‹</button><h2 id="apTitle">File an appeal</h2><span class="amendTag" id="apTag">Counter-offer</span></div>
+  <div class="card"><label class="l">The verdict being appealed</label><p id="apSummary" style="margin:0"></p></div>
+  <div class="card">
+   <label class="l" for="penalty">Double or nothing: if the appeal fails, the appellant also has to…</label>
+   <input type="text" id="penalty" maxlength="70" placeholder="Do the dishes too">
+   <div class="chips" id="penChips" style="margin-top:10px"></div>
+   <p class="note" style="text-align:left">Win the appeal and the verdict flips. Lose it and this gets added on top.</p>
+  </div>
+  <button class="btn red" id="apGo" style="width:100%">Write up the appeal</button>
+  <p class="note" id="apLeft"></p>
+ </div>
+</section>
+
+<!-- Contract document -->
+<section data-s="contract">
+ <div class="wrap">
+  <div class="top"><button class="back" id="cBack" aria-label="Back">‹</button><h2 id="cTitle">Contract</h2></div>
+  <div class="paper" id="paper"><div class="seal">SEALED</div><div id="paperBody"></div></div>
+  <div class="pad" id="padBox">
+   <label class="l" id="padLabel" for="pad">Sign here</label>
+   <canvas id="pad" aria-label="Signature pad"></canvas>
+   <div class="padRow"><span id="padHint">Draw your signature with your finger</span><button id="clearPad">Clear</button></div>
+  </div>
+  <div class="acts" id="acts"></div>
+ </div>
+</section>
+
+<!-- Overlays -->
+<section data-s="sent"><div class="full"><div class="envelope"><i></i></div><h2 id="sentMsg">Sealed and sent</h2><p id="sentSub"></p></div></section>
+<section data-s="binding"><div class="full"><h2 style="color:var(--teal)" id="bindH">Contract is binding!</h2><p id="bindP"></p><button class="btn red" id="toMatch">Let the squashing begin</button></div></section>
+<section data-s="denied"><div class="full"><div class="stamp" style="position:static;font-size:40px;transform:rotate(-8deg)">APPEAL DENIED</div><h2 id="denMsg">The verdict stands</h2><p>Filed appeals count, even when denied.</p><button class="btn" id="denBack">Back to the verdict</button></div></section>
+<section data-s="rejected"><div class="full"><svg width="120" height="120" viewBox="0 0 120 120" aria-hidden="true"><path d="M20 15h45l-8 25 12 20-10 45H20z" fill="#fdf5e1" stroke="#2b2118" stroke-width="4" transform="rotate(-10 40 60)"/><path d="M72 15h28v90H62l9-40-12-22z" fill="#fdf5e1" stroke="#2b2118" stroke-width="4" transform="rotate(12 80 60)"/></svg><h2 id="rejMsg">Contract torn up</h2><p>Sounds like this squabble needs new terms.</p><button class="btn" id="rejNew">Draft new terms</button><button class="btn ghost" id="rejHome">Back to squabbles</button></div></section>
+
+<!-- Match -->
+<section data-s="match">
+ <div class="match">
+  <div class="scene food" id="scene">
+   <div class="hud">
+    <div class="who"><b id="nYou">You</b><div class="pips" id="pYou"></div></div>
+    <div class="who" style="text-align:right"><b id="nThem">Partner</b><div class="pips" id="pThem" style="justify-content:flex-end"></div></div>
+   </div>
+   <div class="topic" id="topic"></div>
+   <div class="arena">
+    <div style="position:relative"><svg class="mallet" id="malYou" viewBox="0 0 120 120" aria-hidden="true"><rect x="70" y="40" width="12" height="76" rx="5" fill="#c98a4b" stroke="#1e1b2e" stroke-width="4"/><rect x="18" y="12" width="96" height="44" rx="14" fill="#ff4a3d" stroke="#1e1b2e" stroke-width="5"/><rect x="28" y="20" width="76" height="8" rx="4" fill="#fff" opacity=".45"/></svg><div class="hand you" id="hYou">✊</div></div>
+    <div style="position:relative"><svg class="mallet" id="malThem" viewBox="0 0 120 120" aria-hidden="true"><rect x="70" y="40" width="12" height="76" rx="5" fill="#c98a4b" stroke="#1e1b2e" stroke-width="4"/><rect x="18" y="12" width="96" height="44" rx="14" fill="#ff4a3d" stroke="#1e1b2e" stroke-width="5"/><rect x="28" y="20" width="76" height="8" rx="4" fill="#fff" opacity=".45"/></svg><div class="hand them" id="hThem">✊</div></div>
+   </div>
+   <div class="call" id="call"></div>
+  </div>
+  <div class="picks">
+   <p id="pickMsg">Best of 3. Make your pick.</p>
+   <div class="pickRow">
+    <button class="pick" data-p="rock"><i>✊</i>Rock</button>
+    <button class="pick" data-p="paper"><i>✋</i>Paper</button>
+    <button class="pick" data-p="scissors"><i>✌️</i>Scissors</button>
+   </div>
+   <button class="link back2" id="mBack">Back to squabbles</button>
+  </div>
+ </div>
+</section>
+
+<!-- Verdict -->
+<section data-s="verdict">
+ <div class="verdict" id="verdictBox">
+  <div class="vcard">
+   <div class="stamp" id="stamp">VERDICT</div>
+   <h3>The winner is</h3>
+   <div class="winner" id="vWin"></div>
+   <div class="terms" id="vTerms"></div>
+   <div class="ref" id="vRef"></div>
+   <div class="vacts">
+    <button class="btn red" id="appealBtn">File an appeal</button>
+    <div class="ref" id="finalNote" style="display:none"></div>
+    <button class="btn ghost" id="vHome">Back to squabbles</button>
+   </div>
+  </div>
+ </div>
+</section>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
