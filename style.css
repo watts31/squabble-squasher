@@ -191,3 +191,10 @@ input[type=text]{width:100%;min-height:50px;padding:10px 14px;font:16px Nunito,s
 .pickh{font-weight:800;margin:0 0 8px}
 details summary::-webkit-details-marker{display:none}
 details summary{list-style:none}
+
+/* app-like touch: no text selection / long-press search, except in fields */
+html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+input,textarea,[contenteditable]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+img,svg{-webkit-user-drag:none;user-drag:none;pointer-events:none}
+button img,button svg,.item svg{pointer-events:none}
+.note#invLink{-webkit-user-select:all;user-select:all}
