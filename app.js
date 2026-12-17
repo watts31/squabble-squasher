@@ -785,6 +785,7 @@ function docHTML(d) {
   <div class="cf-sigs">${sig(a, 'Plaintiff')}${sig(b, 'Defendant')}</div></div>`;
 }
 function renderContract(d, mode) {
+ $('paper2').hidden = true; $('archNote').hidden = true;
  const ap = d.mode === 'appeal';
  $('cTitle').textContent = d.ffa ? 'Group case' : ap ? 'Notice of appeal' : 'Case file';
  $('paperBody').innerHTML = docHTML(d);
@@ -820,6 +821,23 @@ function renderContract(d, mode) {
  }
  requestAnimationFrame(() => pad.reset());
 }
+function showArchive() {
+ const row = get(cur); if (!row) return toHome(); const d = row.data;
+ $('cTitle').textContent = 'Case file · closed';
+ $('padBox').style.display = 'none'; $('acts').className = 'acts';
+ $('acts').innerHTML = `<button class="btn ghost" id="aBackV">Back to the verdict</button>`;
+ $('aBackV').onclick = () => openSquabble(cur); $('cBack').onclick = () => openSquabble(cur);
+ const closed = '<div class="cf-closed">CLOSED</div>';
+ const appealed = !d.ffa && d.appeal && d.caseSig;
+ $('paperBody').innerHTML = docHTML(appealed ? {...d, mode: 'contract', sig: d.caseSig, counter: d.caseCounter || 0} : {...d, mode: d.ffa ? d.mode : 'contract'}).replace('<div class="cf-sheet">', '<div class="cf-sheet">' + closed);
+ $('paper2').hidden = !appealed;
+ if (appealed) $('paperBody2').innerHTML = docHTML({...d, mode: 'appeal'}).replace('<div class="cf-sheet">', '<div class="cf-sheet">' + closed);
+ const r = d.result, sc = score(d), l = d.ffa ? r.lp : d.players.find(p => p !== r.wp);
+ $('archNote').hidden = false;
+ $('archNote').innerHTML = `<b>Verdict: ${esc(nm(r.wp))} won${d.ffa ? '' : ` ${sc[r.wp]}–${sc[l]}`}</b>${esc(r.terms)}<br><small>${esc(r.ref)} · closed ${esc(whenStr(row.updated_at))}</small>`;
+ go('contract');
+}
+$('viewCase').onclick = showArchive;
 function hint() { const h = $('padHint'); h.textContent = 'Signature required!'; h.style.color = 'var(--red)'; $('pad').scrollIntoView({behavior:'smooth', block:'center'}); setTimeout(() => { h.textContent = 'Draw your signature with your finger'; h.style.color = ''; }, 1800); }
 
 let sending = false;
@@ -846,6 +864,7 @@ async function sendAuthor() {
   } else if (k === 'appeal') {
    const pen = pending.penalty;
    row = await mutate(pending.id, d => { if (d.appealed || d.phase !== 'verdict' || d.result.wp === me.id) return false;
+    d.caseSig = d.caseSig || d.sig; d.caseCounter = d.counter || 0;
     d.mode = 'appeal'; d.appeal = {by: me.id, penalty: pen}; d.counter = 0; d.editor = me.id; d.reviewer = d.result.wp; d.sig = {[me.id]: sig}; d.phase = 'contract'; });
    if (row) await useAppeal();
   } else if (k === 'appealAmend') {

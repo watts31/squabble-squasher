@@ -412,3 +412,8 @@ button img,button svg,.item svg{pointer-events:none}
 .cardFace{width:84px;height:118px;border:3px solid #1e1b2e;border-radius:12px;display:grid;place-items:center;font-family:"Lilita One",sans-serif;font-size:34px;background:repeating-linear-gradient(45deg,#c22b20 0 8px,#e04a3f 8px 16px);color:transparent;box-shadow:0 4px 0 #1e1b2e}
 .cardFace.up{background:#fff;color:#1e1b2e;animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
 .cardFace.red{color:#c22b20}
+
+#paper2{margin-top:40px}
+.archNote{margin-top:16px;background:var(--paper);color:#2b2118;border:3px solid var(--line);border-radius:16px;padding:12px 14px;box-shadow:0 4px 0 var(--line);text-align:center}
+.archNote b{display:block;font-family:"Lilita One",sans-serif;font-weight:400;font-size:20px;color:#b3261e}
+.cf-closed{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%) rotate(-14deg);border:5px solid #1e1b2e;color:#1e1b2e;font-family:"Lilita One",sans-serif;font-size:34px;letter-spacing:2px;padding:2px 14px;border-radius:10px;opacity:.22;pointer-events:none;white-space:nowrap}
