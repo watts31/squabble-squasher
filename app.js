@@ -7,7 +7,7 @@ const clone = o => JSON.parse(JSON.stringify(o));
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 /* ---------- constants ---------- */
-const CATS = [['food','Food'],['chores','Chores'],['fun','Entertainment'],['drive','Driving'],['ring','Anything else']];
+const CATS = [['court','Courtroom'],['food','Food'],['chores','Chores'],['fun','Entertainment'],['drive','Driving'],['ring','Anything else']];
 const KEYS = {food:/eat|dinner|lunch|breakfast|food|pizza|restaurant|cook|order|takeout|snack|coffee/i,chores:/dish|laundry|trash|clean|vacuum|chore|mop|bathroom|dog|walk|feed|bed/i,fun:/watch|movie|show|tv|netflix|game|music|song|play|channel/i,drive:/drive|car|gas|park|errand|pick up|store|road|trip/i};
 const STAKES = [
  ['winner_picks','Winner picks','The winner gets the final say.'],
@@ -256,7 +256,7 @@ $('leaveRoom').onclick = () => {
  LS.del('ss_room'); roomCode = null; room = null; rows = []; if (channel) sb.removeChannel(channel); go('setup');
 };
 $('newSq').onclick = () => {
- pending = {kind:'new', terms:{q:'', cat:'food', stake:'loser_picks', custom:'', game:'rps', type:'idk'}, catPicked:false, typePicked:false};
+ pending = {kind:'new', terms:{q:'', cat:'court', stake:'loser_picks', custom:'', game:'rps', type:'idk'}, catPicked:false, typePicked:false};
  renderDraft(); go('draft');
 };
 
@@ -498,6 +498,7 @@ function renderVerdict(d) {
  ab.textContent = appealsLeft(me.id) > 0 ? `File an appeal (${appealsLeft(me.id)} of ${APPEALS_PER_MONTH} left)` : 'Out of appeals this month';
  fn.style.display = canAppeal ? 'none' : 'block';
  fn.textContent = d.appealed ? 'This verdict is final. One appeal per verdict.' : `${nm(lp)} can still appeal (${appealsLeft(lp)} left this month).`;
+ $('verdictBox').classList.add('court');
  const box = $('verdictBox'); box.querySelectorAll('.conf').forEach(x => x.remove());
  const seenKey = 'ss_v_' + d.no + '_' + r.stamp + '_' + (d.matchNo || 0);
  if (!LS.get(seenKey, false) && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
@@ -539,7 +540,7 @@ async function renderMatch() {
  const row = get(cur); if (!row) return toHome();
  const d = row.data, o = other(me.id);
  if (animating) { needRender = true; return; }
- $('scene').className = 'scene ' + d.cat;
+ $('scene').className = 'scene ' + (d.mode === 'appeal' ? 'court' : (d.cat || 'court'));
  $('nYou').textContent = nm(me.id); $('nThem').textContent = nm(o);
  $('mJudge').innerHTML = JD.svg(judgeOf(d));
  $('topic').textContent = d.mode === 'appeal' || d.appeal?.by && d.phase === 'verdict' ? `Appeal: ${d.q}` : d.q;
