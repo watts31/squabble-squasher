@@ -396,8 +396,7 @@ function renderRivals() {
   ? `<div><b>${n} squabble${n === 1 ? '' : 's'} need${n === 1 ? 's' : ''} you</b><span>Court is waiting on your move.</span></div>`
   : live.length ? `<div><b>Court is adjourned</b><span>Nothing waiting on you. Start a new squabble?</span></div>`
   : `<div><b>Welcome to court</b><span>Practice with Bailiff Bob, or invite someone to start a real rivalry.</span></div>`);
- const item = x => { const s = statusOf(x.data, x.rivalry), r = rivals.find(v => v.id === x.rivalry);
-  return `<button class="item hot" data-id="${x.id}"><i class="sw court"></i><div><b>${esc(x.data.q)}</b><span>vs ${esc(nm(otherOf(r)))} · ${esc(s.t)}</span></div></button>`; };
+ const item = x => caseCard(x, true);
  $('needsYou').innerHTML = n ? `<div class="sec">Needs you</div>` + hotRows.slice(0, 8).map(item).join('') : '';
  const card = r => {
   const list = rows.filter(x => x.rivalry === r.id), sts = list.map(x => statusOf(x.data, r.id));
@@ -472,7 +471,7 @@ function renderHome() {
  $('stats').innerHTML = st ? statsHTML(st) : '';
  const groups = {hot: [], wait: [], done: []};
  for (const x of here()) { const s = statusOf(x.data); (s.done ? groups.done : s.hot ? groups.hot : groups.wait).push([x, s]); }
- const item = ([x, s]) => `<button class="item${s.hot ? ' hot' : ''}" data-id="${x.id}"><i class="sw court"></i><div><b>${esc(x.data.q)}</b><span>${esc(s.t)}</span></div></button>`;
+ const item = ([x]) => caseCard(x, false);
  const sec = (title, list, empty) => `<div class="sec">${title}</div>` + (list.length ? list.map(item).join('') : `<p class="empty">${empty}</p>`);
  $('lists').innerHTML = (groups.hot.length ? sec('Needs you', groups.hot, '') : '')
   + sec('In progress', groups.wait, here().length ? `Nothing waiting on ${esc(nm(p))}.` : 'No squabbles yet. Start one!')
@@ -480,7 +479,7 @@ function renderHome() {
      + (groups.done.length > 5 ? `<button class="btn ghost" id="toggleSettled" style="width:100%">${showAllSettled ? 'Show fewer' : `Show all ${groups.done.length} settled cases`}</button>` : '') : '');
  $('myAppeals').textContent = r.practice ? `${BOT_NAME} is a bot rival: he plays random moves, and his cases stay on this phone. Appeals left: ${appealsLeft(me.id)} of ${APPEALS_PER_MONTH}` : `Your appeals left this month: ${appealsLeft(me.id)} of ${APPEALS_PER_MONTH}`;
 }
-$('lists').onclick = e => { if (e.target.closest('#toggleSettled')) { showAllSettled = !showAllSettled; return renderHome(); } const b = e.target.closest('.item'); if (b) openSquabble(b.dataset.id); };
+$('lists').onclick = e => { if (e.target.closest('#toggleSettled')) { showAllSettled = !showAllSettled; return renderHome(); } const b = e.target.closest('.case'); if (b) openSquabble(b.dataset.id); };
 $('newSq').onclick = () => {
  pending = {kind:'new', terms:{q:'', cat:'court', stake:'loser_picks', custom:'', game:'rps', type:'idk'}, catPicked:false, typePicked:false};
  renderDraft(); go('draft');
@@ -557,6 +556,32 @@ function outcome(d, w, l) {
  return {winner_picks:`${W} makes the call`, loser_picks:`${L} has to decide`, loser_does:`${L} does it`,
   veto:`${L} offers 3 options, ${W} picks one`, custom:`${L} owes: ${esc(d.custom)}`}[d.stake];
 }
+/* ---------- case cards for lists ---------- */
+function whenStr(iso) {
+ if (!iso) return '';
+ const d = new Date(iso), now = new Date(), day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+ const diff = Math.round((day(now) - day(d)) / 864e5), t = d.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
+ if (diff === 0) return 'Today ' + t;
+ if (diff === 1) return 'Yesterday ' + t;
+ return d.toLocaleDateString([], {month:'short', day:'numeric', ...(d.getFullYear() !== now.getFullYear() ? {year:'numeric'} : {})});
+}
+function caseCard(x, withVs) {
+ const d = x.data, s = statusOf(d, x.rivalry), g = d.game || 'rps';
+ let kind, stamp;
+ if (d.phase === 'verdict') { const won = d.result.wp === me.id; kind = won ? 'won' : 'lost'; stamp = won ? 'WON' : 'LOST'; }
+ else if (d.phase === 'rejected') { kind = 'torn'; stamp = 'TORN UP'; }
+ else if (s.hot) { kind = 'hot'; stamp = 'YOUR MOVE'; }
+ else { kind = 'wait'; stamp = 'PENDING'; }
+ const sc = score(d), op = d.players.find(p => p !== me.id), r = rivals.find(v => v.id === x.rivalry);
+ const tally = (d.phase === 'verdict' || d.phase === 'match') ? ` · ${sc[me.id]}–${sc[op]}` : '';
+ const extra = d.phase === 'verdict' && d.result.stamp !== 'VERDICT' ? ` · ${d.result.stamp.toLowerCase()}` : '';
+ const detail = d.phase === 'verdict' ? `${d.result.wp === me.id ? 'You won' : esc(nm(d.result.wp)) + ' won'}${extra}` : esc(s.t);
+ return `<button class="case ${kind}" data-id="${x.id}"><span class="ctab">#${esc(d.no)}</span>
+  <span class="cicon">${GAME_ICON[g]}</span>
+  <span class="cbody"><b>${esc(d.q)}</b><span>${withVs ? 'vs ' + esc(nm(otherOf(r))) + ' · ' : ''}${detail}${tally}</span><small>${esc(gameName(g))} · ${whenStr(d.phase === 'verdict' ? x.updated_at : (x.created_at || x.updated_at))}</small></span>
+  <span class="cstamp">${stamp}</span></button>`;
+}
+
 /* ---------- stats & bragging rights ---------- */
 const THROW_NAME = {rock:'Rock', paper:'Paper', scissors:'Scissors'};
 function rivalStats(rid) {

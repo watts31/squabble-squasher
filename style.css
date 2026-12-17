@@ -340,3 +340,20 @@ button img,button svg,.item svg{pointer-events:none}
 .mbox .mjudge{width:120px;margin:-6px auto 4px;display:block}
 .mbox h2{font-size:26px;color:#b3261e}
 .mbox p{margin:6px 0 14px;font-weight:700}
+
+/* ===== case cards in lists ===== */
+.case{position:relative;display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin:0 0 12px;padding:16px 12px 12px 14px;border:3px solid var(--line);border-radius:6px 16px 16px 16px;background:var(--card);color:var(--ink);box-shadow:0 4px 0 var(--line);overflow:visible}
+.case::before{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;border-radius:3px 0 0 13px;background:#b9a57c}
+.case.won::before{background:#12a89c}.case.lost::before{background:#ff6b3d}.case.hot::before{background:#ffd23f}.case.wait::before{background:#8a8f98}.case.torn::before{background:#c22b20}
+.case.hot{background:#fff3c4;color:#2b2118}
+.ctab{position:absolute;top:-13px;left:14px;background:#1e1b2e;color:#fff;font-family:"Special Elite",monospace;font-size:11px;letter-spacing:1.5px;padding:2px 8px;border-radius:4px;transform:rotate(-2deg)}
+.cicon{flex:none;width:46px;height:46px;display:grid;place-items:center;font-size:26px;border-radius:12px;background:#7b4c2a;border:2.5px solid var(--line);box-shadow:inset 0 -4px 0 rgba(0,0,0,.2)}
+.cbody{flex:1;min-width:0}
+.cbody b{display:block;font-size:17px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cbody span{display:block;font-size:14px;font-weight:700;opacity:.9}
+.cbody small{display:block;font-size:12px;opacity:.65;margin-top:1px}
+.cstamp{flex:none;font-family:"Lilita One",sans-serif;font-size:13px;letter-spacing:.5px;padding:3px 7px;border:3px solid currentColor;border-radius:7px;transform:rotate(8deg);background:rgba(255,255,255,.06)}
+.case.won .cstamp{color:#1fbf8f}.case.lost .cstamp{color:#ff6b3d}.case.hot .cstamp{color:#c22b20}.case.wait .cstamp{color:#8a8f98}.case.torn .cstamp{color:#c22b20}
+.sec{margin-top:26px}
+
+.ctab{background:#ffd23f;color:#1e1b2e;border:2px solid #1e1b2e}
