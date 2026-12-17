@@ -455,6 +455,8 @@ document.addEventListener('visibilitychange', async () => {
 function renderRivals() {
  $('pickRival').style.display = 'none';
  $('hello').textContent = `Hi, ${me.name}!`;
+ $('profBtn').textContent = (me.name[0] || '?').toUpperCase();
+ renderPins();
  const live = rivals.filter(r => r.player_b && !r.practice).concat(rivals.filter(r => r.practice)), open = rivals.filter(r => !r.player_b);
  const activeRows = rows.filter(x => (rivals.some(r => r.id === x.rivalry) || houses.some(h => h.id === x.household)) && ['contract','match'].includes(x.data.phase));
  const hotRows = activeRows.filter(x => statusOf(x.data, x.rivalry).hot);
@@ -483,7 +485,7 @@ function renderRivals() {
 $('needsYou').onclick = e => { const b = e.target.closest('[data-id]'); if (b) openSquabble(b.dataset.id); };
 $('practiceBtn').onclick = () => openRivalry(PRACTICE);
 function startWith(rid) { curRiv = rid; cur = null;
- pending = {kind:'new', from:'main', terms:{q:'', cat:'court', stake:'loser_picks', custom:'', game:'rps', type:'idk'}, catPicked:false, typePicked:false};
+ pending = {kind:'new', from:'main', terms:{q:'', cat:'court', stake:'loser_picks', custom:'', game:LS.get('ss_defgame','rps'), type:'idk'}, catPicked:false, typePicked:false};
  renderDraft(); go('draft'); }
 $('startBtn').onclick = () => {
  const opts = rivals.filter(r => r.player_b && !r.practice).concat(rivals.filter(r => r.practice)), live = opts.filter(r => !r.practice);
@@ -523,8 +525,6 @@ $('codeGo').onclick = async () => {
  if (code.length < 6) { $('codeErr').textContent = 'Codes are 8 characters.'; return; }
  if (await acceptInvite(code)) $('codeIn').value = '';
 };
-$('soundBtn').textContent = 'Sound: ' + (SFX.isOn() ? 'on' : 'off');
-$('soundBtn').onclick = () => { $('soundBtn').textContent = 'Sound: ' + (SFX.toggle() ? 'on' : 'off'); };
 $('signOut').onclick = async () => { if (channel) sb.removeChannel(channel); await sb.auth.signOut(); };
 
 /* ---------- one rivalry ---------- */
@@ -552,7 +552,7 @@ function renderHome() {
 }
 $('lists').onclick = e => { const v = e.target.closest('[data-view]'); if (v) return viewCaseFile(v.dataset.view); if (e.target.closest('#toggleSettled')) { showAllSettled = !showAllSettled; return renderHome(); } const b = e.target.closest('.case'); if (b) openSquabble(b.dataset.id); };
 $('newSq').onclick = () => {
- pending = {kind:'new', terms:{q:'', cat:'court', stake:'loser_picks', custom:'', game:'rps', type:'idk'}, catPicked:false, typePicked:false};
+ pending = {kind:'new', terms:{q:'', cat:'court', stake:'loser_picks', custom:'', game:LS.get('ss_defgame','rps'), type:'idk'}, catPicked:false, typePicked:false};
  renderDraft(); go('draft');
 };
 
@@ -968,6 +968,7 @@ function renderVerdict(d) {
  $('vWin').textContent = nm(r.wp); $('vTerms').textContent = r.terms; $('vRef').textContent = r.ref;
  const st = $('stamp'); st.textContent = r.stamp; st.style.animation = 'none'; void st.offsetWidth; st.style.animation = '';
  const vj = $('vJudge').querySelector('.jimg'); if (vj) vj.classList.add('knock');
+ setPinBtn(d);
  const bg = bragFor(d, curRiv); $('vBrag').innerHTML = bg.html;
  const bb = $('bragBtn'); bb.style.display = r.wp === me.id ? '' : 'none';
  bb.onclick = async () => { try { await navigator.clipboard.writeText(bg.text); toast('Brag copied. Paste it anywhere!'); } catch { toast('Could not copy on this phone.'); } };
@@ -1298,7 +1299,7 @@ $('memberList').onclick = async e => {
 };
 $('ffaBtn').onclick = () => {
  const h = house(); if (!h) return;
- pending = {kind:'ffa', house: h.id, terms:{q:'', cat:'court', stake:'loser_does', custom:'', game:'qd', type:'right'}, catPicked:true, typePicked:true};
+ pending = {kind:'ffa', house: h.id, terms:{q:'', cat:'court', stake:'loser_does', custom:'', game:(LS.get('ss_defgame','qd') === 'rps' ? 'qd' : LS.get('ss_defgame','qd')), type:'right'}, catPicked:true, typePicked:true};
  renderDraft(); go('draft');
 };
 function groupCard(x) {
@@ -1437,7 +1438,7 @@ function renderGroupVerdict(d) {
  $('vWin').textContent = nm(r.wp); $('vTerms').textContent = r.terms; $('vRef').textContent = r.ref;
  const st = $('stamp'); st.textContent = 'VERDICT'; st.style.animation = 'none'; void st.offsetWidth; st.style.animation = '';
  $('vBrag').innerHTML = `<ol class="rank">${rk.map((p, i) => `<li class="${i === 0 ? 'first' : i === rk.length - 1 ? 'last' : ''}"><span>${i + 1}. ${esc(nm(p))}${p === me.id ? ' (you)' : ''}</span><span>${fmtMove(d.game, rd.picks[p])}</span></li>`).join('')}</ol>`;
- $('appealBtn').style.display = 'none'; const fn = $('finalNote'); fn.style.display = 'block'; fn.textContent = 'Group rulings are final.';
+ $('appealBtn').style.display = 'none'; const fn = $('finalNote'); fn.style.display = 'block'; fn.textContent = 'Group rulings are final.'; setPinBtn(d);
  const bb = $('bragBtn'); bb.style.display = r.wp === me.id ? '' : 'none';
  const text = `⚖️ Case #${d.no}: I came in 1st out of ${rk.length} on "${d.q}" (${fmtMove(d.game, rd.picks[me.id])}). ${nm(r.lp)} came last! Squabble Squasher: ${location.origin + location.pathname}`;
  bb.onclick = async () => { try { await navigator.clipboard.writeText(text); toast('Brag copied. Paste it anywhere!'); } catch { toast('Could not copy on this phone.'); } };
@@ -1445,6 +1446,83 @@ function renderGroupVerdict(d) {
  const box = $('verdictBox'); box.classList.add('court'); box.querySelectorAll('.conf').forEach(x => x.remove());
  if (!LS.get(seenKey, false)) { LS.set(seenKey, true); SFX.knock(.35); SFX.knock(.6); SFX.stamp(.4); if (r.wp === me.id) SFX.win(); }
 }
+
+/* ================= pinned stakes (IOUs) ================= */
+const debtorOf = d => d.ffa ? d.result.lp : d.players.find(p => p !== d.result.wp);
+function setPinBtn(d) {
+ const b = $('pinBtn'), pin = d.pin;
+ b.style.display = '';
+ if (!pin) { b.disabled = false; b.textContent = '📌 Pin until honored'; }
+ else if (pin.status === 'done') { b.disabled = true; b.textContent = '✅ Honored'; }
+ else { b.disabled = false; b.textContent = '📌 Pinned · tap to unpin'; }
+}
+$('pinBtn').onclick = async () => {
+ const row = get(cur); if (!row) return;
+ const pinned = !!row.data.pin && row.data.pin.status !== 'done';
+ const r = await mutate(cur, d => { if (d.phase !== 'verdict') return false; if (pinned) delete d.pin; else d.pin = {by: me.id, at: new Date().toISOString(), status: 'open'}; });
+ if (!r) return;
+ toast(pinned ? 'Unpinned.' : 'Pinned to your main page until it is honored.'); SFX.knock();
+ setPinBtn(r.data);
+};
+function renderPins() {
+ const list = rows.filter(x => x.data.phase === 'verdict' && x.data.pin && x.data.pin.status !== 'done' && (x.data.players || []).includes(me.id));
+ if (!list.length) { $('pins').innerHTML = ''; return; }
+ $('pins').innerHTML = `<div class="sec">Pinned stakes</div>` + list.map(x => {
+  const d = x.data, debtor = debtorOf(d), winner = d.result.wp, iOwe = debtor === me.id, owed = winner === me.id, claimed = d.pin.status === 'claimed';
+  const head = iOwe ? `You owe ${esc(nm(winner))}` : owed ? `${esc(nm(debtor))} owes you` : `${esc(nm(debtor))} owes ${esc(nm(winner))}`;
+  let acts = '';
+  if (iOwe && !claimed) acts = `<button class="btn teal" data-pin="did" data-id="${x.id}">I did it</button>`;
+  if (iOwe && claimed) acts = `<span style="font-weight:800">Waiting for ${esc(nm(winner))} to confirm…</span>`;
+  if (owed && claimed) acts = `<button class="btn teal" data-pin="ok" data-id="${x.id}">Honored ✓</button><button class="btn ghost" data-pin="no" data-id="${x.id}">Not yet</button>`;
+  if (owed && !claimed) acts = `<button class="btn teal" data-pin="ok" data-id="${x.id}">Mark honored ✓</button>`;
+  return `<div class="pin${claimed ? ' claimed' : ''}"><b>${head}</b><p>${esc(d.result.terms)}</p><small>Case #${esc(d.no)} · “${esc(d.q)}” · pinned ${esc(whenStr(d.pin.at))}${claimed ? ' · says it’s done' : ''}</small><div class="pacts">${acts}<button class="link" data-pin="open" data-id="${x.id}" style="min-height:40px">Open case</button></div></div>`;
+ }).join('');
+}
+$('pins').onclick = async e => {
+ const b = e.target.closest('[data-pin]'); if (!b) return; const id = b.dataset.id, act = b.dataset.pin;
+ if (act === 'open') return openSquabble(id);
+ const r = await mutate(id, d => { if (!d.pin) return false;
+  if (act === 'did') d.pin.status = BOTS.includes(d.result.wp) ? 'done' : 'claimed';   // bots take your word for it
+  if (act === 'ok') { d.pin.status = 'done'; d.pin.doneAt = new Date().toISOString(); d.pin.doneBy = me.id; }
+  if (act === 'no') d.pin.status = 'open'; });
+ if (!r) return;
+ if (act === 'ok') { SFX.stamp(); SFX.win(); toast('Stake honored. Case fully closed!'); }
+ else if (act === 'did') { SFX.knock(); toast(`Sent to ${nm(r.data.result.wp)} to confirm.`); }
+ else toast('Back on the board.');
+ renderRivals();
+};
+
+/* ================= profile & settings ================= */
+function openProfile() { renderProfile(); go('profile'); }
+$('profBtn').onclick = openProfile;
+$('profBack').onclick = () => { renderRivals(); go('rivals'); };
+function renderProfile() {
+ $('profAv').textContent = (me.name[0] || '?').toUpperCase(); $('profName').value = me.name;
+ sb?.auth.getSession().then(({data}) => { $('profEmail').textContent = data?.session?.user?.email ? 'Signed in as ' + data.session.user.email : ''; });
+ const mine = rows.filter(x => x.data.phase === 'verdict' && (x.data.players || []).includes(me.id));
+ const w = mine.filter(x => x.data.result.wp === me.id).length;
+ const pinsOwed = rows.filter(x => x.data.pin && x.data.pin.status !== 'done' && x.data.phase === 'verdict' && x.data.result.wp === me.id).length;
+ $('profStats').innerHTML = `<label class="l">Your record</label><div class="pstats"><div><b>${mine.length}</b><span>cases closed</span></div><div><b>${w}</b><span>wins</span></div><div><b>${mine.length ? Math.round(w * 100 / mine.length) : 0}%</b><span>win rate</span></div></div>${pinsOwed ? `<p class="note">${pinsOwed} pinned stake${pinsOwed === 1 ? ' is' : 's are'} still owed to you.</p>` : ''}`;
+ $('setSound').classList.toggle('on', SFX.isOn()); $('setSound').setAttribute('aria-checked', SFX.isOn());
+ $('setExit').classList.toggle('on', LS.get('ss_askexit', true)); $('setExit').setAttribute('aria-checked', LS.get('ss_askexit', true));
+ const dg = LS.get('ss_defgame', 'rps');
+ $('setGame').innerHTML = GAMES.map(([k, n]) => `<option value="${k}"${k === dg ? ' selected' : ''}>${GAME_ICON[k]} ${n}</option>`).join('');
+}
+$('setSound').onclick = () => { const on = SFX.toggle(); $('setSound').classList.toggle('on', on); $('setSound').setAttribute('aria-checked', on); };
+$('setExit').onclick = () => { const on = !LS.get('ss_askexit', true); LS.set('ss_askexit', on); $('setExit').classList.toggle('on', on); $('setExit').setAttribute('aria-checked', on); };
+$('setGame').onchange = () => { LS.set('ss_defgame', $('setGame').value); toast('Default game saved.'); };
+$('profSave').onclick = async () => {
+ const n = $('profName').value.trim(); if (!n) { toast('Your name can’t be blank.'); return; }
+ const {error} = await sb.from('profiles').update({name: n}).eq('id', me.id);
+ if (error) return toast('Could not save: ' + error.message);
+ me.name = n; renderProfile(); toast('Name saved. Your rivals will see it next time they open the app.');
+};
+$('clearPractice').onclick = () => {
+ const b = $('clearPractice');
+ if (!b.dataset.armed) { b.dataset.armed = 1; b.textContent = 'Tap again to clear all practice games'; setTimeout(() => { delete b.dataset.armed; b.textContent = 'Clear practice games'; }, 3000); return; }
+ rows = rows.filter(r => r.rivalry !== PRACTICE && r.household !== PH); LS.del(prKey()); LS.del(prKey() + '_appeals');
+ delete b.dataset.armed; b.textContent = 'Clear practice games'; toast('Practice games cleared.');
+};
 
 /* ---------- Android back button: go to the previous screen, confirm before closing ---------- */
 const BACK = {house:'houseBack', draft:'draftBack', appeal:'apBack', contract:'cBack', home:'homeBack', match:'mBack', verdict:'vHome', rejected:'rejHome', denied:'denBack', binding:'toMatch'};
@@ -1454,7 +1532,8 @@ function showExit() { exitOpen = true; $('exitModal').hidden = false; }
 function hideExit() { exitOpen = false; $('exitModal').hidden = true; }
 addEventListener('popstate', () => {
  if (exitOpen) { hideExit(); history.back(); return; }          // second back while asking = close
- if (screen === 'rivals' || screen === 'auth' || screen === 'config') { showExit(); return; }
+ if (screen === 'rivals' || screen === 'auth' || screen === 'config') { if (!LS.get('ss_askexit', true)) { history.back(); return; } showExit(); return; }
+ if (screen === 'profile') { $('profBack').click(); arm(); return; }
  const b = BACK[screen];
  if (b && $(b) && !$(b).disabled) $(b).click();
  arm();
