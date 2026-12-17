@@ -531,3 +531,10 @@ button img,button svg,.item svg{pointer-events:none}
 .hand.art{font-size:0}
 .hand .himg{display:block;height:clamp(128px,36vw,186px);width:auto;pointer-events:none;-webkit-user-drag:none}
 .pick i img{display:block;height:46px;width:auto;margin:0 auto 2px}
+
+/* losing hand vanishes in a puff of smoke */
+.hand.poofed{opacity:0;transform:scale(.55)!important;transition:opacity .08s linear .64s,transform .08s linear .64s}
+.hand.them.poofed{transform:scale(-.55,.55)!important}
+.puff{position:absolute;width:clamp(180px,52vw,270px);height:auto;z-index:3;pointer-events:none;transform:translate(-50%,-50%) scale(.2);opacity:0;animation:puff 1s cubic-bezier(.2,.7,.3,1) forwards}
+@keyframes puff{0%{transform:translate(-50%,-50%) scale(.2) rotate(-8deg);opacity:0}12%{opacity:1}55%{opacity:.95}100%{transform:translate(-50%,-50%) scale(1.25) rotate(6deg);opacity:0}}
+@media (prefers-reduced-motion:reduce){.puff{display:none}}

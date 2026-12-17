@@ -1212,10 +1212,15 @@ async function gavelSwing(side, loserHand) {
  const g = $('gavelFx'), im = $('impact'), sc = $('scene');
  g.className = 'gavelFx'; void g.offsetWidth; g.classList.add(side);
  SFX.whoosh();
- loserHand.classList.add('flat');
+ loserHand.classList.add('poofed');
  await wait(650);
  SFX.bonk(); SFX.squish(.04);
  const hr = loserHand.getBoundingClientRect(), sr = sc.getBoundingClientRect();
+ // the losing hand vanishes in a puff of smoke
+ sc.querySelectorAll('.puff').forEach(x => x.remove());
+ const pf = document.createElement('img'); pf.className = 'puff'; pf.src = 'img/puff.webp'; pf.alt = '';
+ pf.style.left = (hr.left + hr.width / 2 - sr.left) + 'px'; pf.style.top = (hr.top + hr.height * .45 - sr.top) + 'px';
+ sc.appendChild(pf); setTimeout(() => pf.remove(), 1200);
  im.style.left = (hr.left + hr.width / 2 - sr.left) + 'px'; im.className = 'impact'; void im.offsetWidth; im.classList.add('go');
  sc.classList.remove('shake'); void sc.offsetWidth; sc.classList.add('shake');
  await wait(420);
