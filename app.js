@@ -76,6 +76,44 @@ const INV_CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const newCode = () => Array.from({length:8}, () => INV_CH[Math.floor(Math.random()*INV_CH.length)]).join('');
 const inviteLink = code => location.origin + location.pathname + '?invite=' + code;
 
+/* ---------- practice mode: a local bot opponent ---------- */
+const BOT = 'bot', PRACTICE = 'practice', BOT_NAME = 'Bailiff Bob';
+const prKey = () => 'ss_practice_' + me.id;
+const isPractice = id => id === PRACTICE || get(id)?.rivalry === PRACTICE;
+function practiceRiv() { return {id: PRACTICE, player_a: me.id, player_b: BOT, appeals: LS.get(prKey() + '_appeals', {}), practice: true, created_at: ''}; }
+function savePractice() { LS.set(prKey(), rows.filter(r => r.rivalry === PRACTICE).slice(0, 30)); }
+let botSigCache = null;
+function botSig() {
+ if (botSigCache) return botSigCache;
+ const c = document.createElement('canvas'); c.width = 360; c.height = 120; const x = c.getContext('2d');
+ x.fillStyle = '#fdf5e1'; x.fillRect(0, 0, 360, 120); x.fillStyle = '#1d2a6b';
+ x.font = 'italic 44px "Brush Script MT", "Segoe Script", cursive'; x.fillText('Bailiff Bob', 30, 78);
+ return botSigCache = c.toDataURL('image/jpeg', .7);
+}
+function localUpdate(id, fn) {
+ const row = get(id); if (!row) return null;
+ const d = clone(row.data); if (fn(d) === false) return null;
+ const nr = {...row, data: d, status: d.phase, version: row.version + 1, updated_at: new Date().toISOString()};
+ rows[rows.findIndex(r => r.id === id)] = nr;
+ rows.sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''));
+ savePractice(); botTick(id); return nr;
+}
+function botTick(id) {
+ setTimeout(() => {
+  const row = get(id); if (!row) return; const d = row.data;
+  if (d.phase === 'contract' && d.reviewer === BOT) {
+   if (localUpdate(id, x => { x.sig[BOT] = botSig(); x.phase = 'match'; x.reviewer = null; x.rounds = [{picks:{}}]; x.matchNo = (x.matchNo || 0) + 1; })) {
+    toast(d.mode === 'appeal' ? `${BOT_NAME} accepted your appeal. Double or nothing!` : `${BOT_NAME} signed. Let's play!`); refreshView(id); }
+  } else if (d.phase === 'match' && !d.rounds[d.rounds.length - 1].picks[BOT]) {
+   if (localUpdate(id, x => { const r = x.rounds[x.rounds.length - 1]; r.picks[BOT] = ['rock','paper','scissors'][Math.floor(Math.random()*3)]; resolveRound(x); })) refreshView(id);
+  }
+ }, 1300);
+}
+function resolveRound(d) {
+ const r = d.rounds[d.rounds.length - 1];
+ if (d.players.every(x => r.picks[x])) { const sc = score(d); if (d.players.some(x => sc[x] >= 2)) finish(d); else d.rounds.push({picks:{}}); }
+}
+
 function vt(d, wp, lp) {
  const w = nm(wp), l = nm(lp);
  return {winner_picks:`${w} makes the call. ${l} goes along with it, no sulking.`,
@@ -118,20 +156,24 @@ async function fetchAll() {
   sb.from('squabbles').select('*').order('updated_at', {ascending:false}).limit(200)]);
  if (e1 || e2) { toast('Could not load: ' + (e1 || e2).message); return; }
  rivals = rv; rows = sq;
+ rivals.unshift(practiceRiv()); names[BOT] = BOT_NAME;
+ rows = rows.concat(LS.get(prKey(), []));
  await fetchNames();
 }
 async function fetchNames() {
- const ids = [...new Set(rivals.flatMap(r => [r.player_a, r.player_b]).filter(x => x && x !== me.id))];
+ const ids = [...new Set(rivals.flatMap(r => [r.player_a, r.player_b]).filter(x => x && x !== me.id && x !== BOT))];
  if (!ids.length) return;
  const {data} = await sb.from('profiles').select('id,name').in('id', ids);
  for (const p of data || []) names[p.id] = p.name;
 }
 async function fetchRow(id) {
+ if (isPractice(id)) return get(id);
  const {data, error} = await sb.from('squabbles').select('*').eq('id', id).single();
  if (error) throw error;
  upsertRow(data, true); return data;
 }
 async function fetchRivalry(id) {
+ if (id === PRACTICE) return riv();
  const {data} = await sb.from('rivalries').select('*').eq('id', id).maybeSingle();
  if (data) upsertRival(data, true);
  return data;
@@ -153,11 +195,16 @@ async function upsertRival(r, quiet) {
  if (!quiet) refreshView();
 }
 async function insertRow(d) {
+ if (curRiv === PRACTICE) {
+  const row = {id: 'p-' + Date.now(), rivalry: PRACTICE, data: d, status: d.phase, version: 1, updated_at: new Date().toISOString()};
+  rows.unshift(row); savePractice(); botTick(row.id); return row;
+ }
  const {data, error} = await sb.from('squabbles').insert({rivalry: curRiv, data: d, status: d.phase, version: 1}).select().single();
  if (error) { toast('Could not send: ' + error.message); return null; }
  upsertRow(data, true); return data;
 }
 async function mutate(id, fn) {
+ if (isPractice(id)) return localUpdate(id, fn);
  for (let i = 0; i < 4; i++) {
   const row = i ? await fetchRow(id) : get(id);
   if (!row) return null;
@@ -173,6 +220,7 @@ async function mutate(id, fn) {
  return null;
 }
 async function useAppeal() {
+ if (curRiv === PRACTICE) { const r = riv(), a = r.appeals || {}, m = monthKey(); const x = a[me.id] && a[me.id].m === m ? a[me.id] : {m, used:0}; x.used++; a[me.id] = x; r.appeals = a; LS.set(prKey() + '_appeals', a); return; }
  const r = await fetchRivalry(curRiv); if (!r) return;
  const a = r.appeals || {}; const m = monthKey();
  const x = a[me.id] && a[me.id].m === m ? a[me.id] : {m, used:0};
@@ -282,7 +330,7 @@ async function afterSignIn(user, nameHint) {
  subscribe();
  if (location.search || location.hash) history.replaceState(null, '', location.pathname);
  if (inviteCode) { const code = inviteCode; inviteCode = null; LS.del('ss_invite'); if (await acceptInvite(code)) return; }
- const live = rivals.filter(r => r.player_b);
+  const live = rivals.filter(r => r.player_b && !r.practice);
  if (live.length === 1 && !rivals.some(r => !r.player_b)) return openRivalry(live[0].id);
  renderRivals(); go('rivals');
 }
@@ -301,14 +349,15 @@ document.addEventListener('visibilitychange', async () => {
 /* ---------- rivalries list ---------- */
 function renderRivals() {
  $('hello').textContent = `Hi, ${me.name}! Who are we squabbling with?`;
- const live = rivals.filter(r => r.player_b), open = rivals.filter(r => !r.player_b);
+ const live = rivals.filter(r => r.player_b && !r.practice), open = rivals.filter(r => !r.player_b), pr = rivals.find(r => r.practice);
  const card = r => {
   const list = rows.filter(x => x.rivalry === r.id), sts = list.map(x => statusOf(x.data, r.id));
   const hot = sts.filter(s => s.hot).length, wins = list.filter(x => x.data.phase === 'verdict' && x.data.result.wp === me.id).length, losses = list.filter(x => x.data.phase === 'verdict' && x.data.result.wp !== me.id).length;
   return `<button class="item${hot ? ' hot' : ''}" data-r="${r.id}"><i class="sw court"></i><div><b>vs ${esc(nm(otherOf(r)))}</b><span>${hot ? `${hot} need${hot === 1 ? 's' : ''} you · ` : ''}Record ${wins}–${losses}</span></div></button>`;
  };
  const pend = r => `<div class="item" style="cursor:default"><i class="sw ring"></i><div style="flex:1"><b>Invite waiting</b><span>Code ${esc(r.invite_code)} · not accepted yet</span><div style="display:flex;gap:6px;margin-top:6px"><button class="link" data-copy="${esc(r.invite_code)}" style="padding:0">Copy link</button><button class="link" data-cancel="${r.id}" style="padding:0">Cancel</button></div></div></div>`;
- $('rivalList').innerHTML = `<div class="sec">Your rivalries</div>` + (live.length ? live.map(card).join('') : '<p class="empty">No rivals yet. Invite someone to get started.</p>')
+ $('rivalList').innerHTML = `<div class="sec">Practice</div>` + card(pr).replace('<b>vs ' + esc(BOT_NAME) + '</b>', '<b>Practice vs ' + esc(BOT_NAME) + '</b>').replace('Record', 'Just for fun · Record')
+  + `<div class="sec">Your rivalries</div>` + (live.length ? live.map(card).join('') : '<p class="empty">No rivals yet. Invite someone to get started.</p>')
   + (open.length ? `<div class="sec">Open invites</div>` + open.map(pend).join('') : '');
  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
  $('installTip').textContent = standalone ? '' : 'Tip: browser menu → "Install app" to put it on your home screen.';
@@ -359,7 +408,7 @@ function renderHome() {
  $('lists').innerHTML = (groups.hot.length ? sec('Needs you', groups.hot, '') : '')
   + sec('In progress', groups.wait, here().length ? `Nothing waiting on ${esc(nm(p))}.` : 'No squabbles yet. Start one!')
   + (groups.done.length ? sec('Settled', groups.done.slice(0, 20), '') : '');
- $('myAppeals').textContent = `Your appeals left this month: ${appealsLeft(me.id)} of ${APPEALS_PER_MONTH}`;
+ $('myAppeals').textContent = r.practice ? `Practice mode: ${BOT_NAME} plays random moves. Practice games stay on this phone and don't count toward real records.` : `Your appeals left this month: ${appealsLeft(me.id)} of ${APPEALS_PER_MONTH}`;
 }
 $('lists').onclick = e => { const b = e.target.closest('.item'); if (b) openSquabble(b.dataset.id); };
 $('newSq').onclick = () => {
@@ -699,7 +748,7 @@ document.querySelector('.pickRow').onclick = async e => {
   if (d.phase !== 'match') return false;
   const r = d.rounds[d.rounds.length - 1]; if (r.picks[me.id]) return false;
   r.picks[me.id] = p;
-  if (d.players.every(x => r.picks[x])) { const sc = score(d); if (d.players.some(x => sc[x] >= 2)) finish(d); else d.rounds.push({picks:{}}); }
+  resolveRound(d);
  });
  if (!row) { lockPicks(false); return; }
  renderMatch();

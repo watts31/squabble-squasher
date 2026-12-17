@@ -7,6 +7,7 @@ An installable web app (PWA) for Android and iPhone, backed by Supabase. Players
 ## Features
 - Accounts: email + password sign-up, password reset
 - Rivalries: invite someone with a link or code; each rivalry keeps its own squabbles, record and appeals
+- Practice mode: squabble against Bailiff Bob, a local bot, without inviting anyone (stays on the device)
 - Squabble contracts with configurable stakes (winner picks, loser picks, loser does it, veto, custom)
 - Sign with your finger, or amend with counter-offers until both sign
 - Rock Paper Scissors, best of 3, playable on your own time or live
