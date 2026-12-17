@@ -417,3 +417,47 @@ button img,button svg,.item svg{pointer-events:none}
 .archNote{margin-top:16px;background:var(--paper);color:#2b2118;border:3px solid var(--line);border-radius:16px;padding:12px 14px;box-shadow:0 4px 0 var(--line);text-align:center}
 .archNote b{display:block;font-family:"Lilita One",sans-serif;font-weight:400;font-size:20px;color:#b3261e}
 .cf-closed{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%) rotate(-14deg);border:5px solid #1e1b2e;color:#1e1b2e;font-family:"Lilita One",sans-serif;font-size:34px;letter-spacing:2px;padding:2px 14px;border-radius:10px;opacity:.22;pointer-events:none;white-space:nowrap}
+
+/* ===== compact contract screen: fit on one phone screen ===== */
+[data-s=contract] .wrap{padding-top:10px;padding-bottom:16px}
+[data-s=contract] .top{margin-bottom:8px}
+[data-s=contract] .top h2{font-size:22px}
+[data-s=contract] .back{width:40px;height:40px}
+.paper{margin-top:22px;padding:12px 8px 10px}
+.cf-tab{top:-22px;font-size:13px;padding:2px 12px 3px}
+.cf-sheet{padding:12px 12px 10px}
+.cf-clip{top:-14px;width:22px}
+.cf-no{font-size:11px;padding:2px 8px 1px}
+.cf-vs{margin:8px 0 6px;gap:4px}
+.cf-vs span{font-size:16px;padding:3px 9px;border-width:2.5px}
+.cf-vs .vsb{width:36px;height:36px;font-size:14px;border-width:2.5px}
+.cf-f{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:baseline;margin:0 0 8px}
+.cf-f dt{margin:0;font-size:11px}
+.cf-f dd{margin:0;font-size:15px;line-height:1.25}
+.cf-out{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-bottom:8px}
+.cf-out div{padding:6px 8px;border-width:2.5px;border-radius:10px}
+.cf-out span{font-size:11px}
+.cf-out b{font-size:14px;line-height:1.25}
+.cf-foot{gap:8px;align-items:center}
+.cf-fine{font-size:10.5px;line-height:1.3}
+.cf-sticky{width:122px;padding:4px 5px 5px;font-size:10px}
+.cf-sticky .jimg{width:36px}
+.cf-sticky b{font-size:11px}
+.cf-sticky i{font-size:10px}
+.cf-sigs{margin-top:8px;gap:10px}
+.cf-sig{height:40px}
+.cf-sig img{max-height:38px}
+.cf-sigs span{font-size:10px}
+.cf-stamp{font-size:18px;top:8px;padding:2px 8px;border-width:3px}
+.cf-closed{font-size:28px}
+.pad{margin-top:10px}
+.pad label{margin-bottom:4px}
+.pad canvas{height:96px}
+.padRow{margin-top:2px}
+.padRow button{min-height:36px}
+[data-s=contract] .acts{margin-top:8px}
+[data-s=contract] .acts .btn{min-height:48px}
+.archNote{margin-top:12px;padding:8px 12px;font-size:14px}
+.archNote b{font-size:17px}
+.ffa-list{margin:8px 0 4px}
+.ffa-list span{font-size:13px;padding:2px 8px}

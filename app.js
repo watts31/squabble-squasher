@@ -825,8 +825,7 @@ function showArchive() {
  const row = get(cur); if (!row) return toHome(); const d = row.data;
  $('cTitle').textContent = 'Case file · closed';
  $('padBox').style.display = 'none'; $('acts').className = 'acts';
- $('acts').innerHTML = `<button class="btn ghost" id="aBackV">Back to the verdict</button>`;
- $('aBackV').onclick = () => openSquabble(cur); $('cBack').onclick = () => openSquabble(cur);
+ $('acts').innerHTML = ''; $('cBack').onclick = () => openSquabble(cur);
  const closed = '<div class="cf-closed">CLOSED</div>';
  const appealed = !d.ffa && d.appeal && d.caseSig;
  $('paperBody').innerHTML = docHTML(appealed ? {...d, mode: 'contract', sig: d.caseSig, counter: d.caseCounter || 0} : {...d, mode: d.ffa ? d.mode : 'contract'}).replace('<div class="cf-sheet">', '<div class="cf-sheet">' + closed);
