@@ -368,7 +368,7 @@ async function afterSignIn(user, nameHint) {
  me = {id: user.id, name: prof.name};
  await fetchAll();
  subscribe();
- if (location.search || location.hash) history.replaceState(null, '', location.pathname);
+ if (location.search || location.hash) history.replaceState(history.state, '', location.pathname);
  if (inviteCode) { const code = inviteCode; inviteCode = null; LS.del('ss_invite'); if (await acceptInvite(code)) return; }
   renderRivals(); go('rivals');
 }
@@ -1012,6 +1012,26 @@ $('barBtn').addEventListener('pointerdown', e => {
   const dist = +Math.abs(bar.pos - 50).toFixed(1); b.textContent = `Your shot: ${fmtMove('bar', dist)}`; b.disabled = true; SFX.bonk(); submitMove(dist);
  }
 });
+
+/* ---------- Android back button: go to the previous screen, confirm before closing ---------- */
+const BACK = {draft:'draftBack', appeal:'apBack', contract:'cBack', home:'homeBack', match:'mBack', verdict:'vHome', rejected:'rejHome', denied:'denBack', binding:'toMatch'};
+let exitOpen = false;
+const arm = () => { try { history.pushState({trap: 1}, ''); } catch {} };
+function showExit() { exitOpen = true; $('exitModal').hidden = false; }
+function hideExit() { exitOpen = false; $('exitModal').hidden = true; }
+addEventListener('popstate', () => {
+ if (exitOpen) { hideExit(); history.back(); return; }          // second back while asking = close
+ if (screen === 'rivals' || screen === 'auth' || screen === 'config') { showExit(); return; }
+ const b = BACK[screen];
+ if (b && $(b) && !$(b).disabled) $(b).click();
+ arm();
+});
+$('exitStay').onclick = () => { hideExit(); arm(); };
+$('exitGo').onclick = () => { hideExit(); history.back(); setTimeout(() => { try { window.close(); } catch {} }, 150);
+ setTimeout(() => { if (document.visibilityState === 'visible') toast('Swipe back once more to close.'); }, 700); };
+$('exitModal').onclick = e => { if (e.target === $('exitModal')) { hideExit(); arm(); } };
+try { history.replaceState({root: 1}, ''); } catch {}
+arm();
 
 boot();
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

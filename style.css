@@ -333,3 +333,10 @@ button img,button svg,.item svg{pointer-events:none}
 .bar .tick{position:absolute;left:50%;top:0;bottom:0;width:3px;margin-left:-1.5px;background:#1e1b2e}
 .bar .mark{position:absolute;top:-4px;bottom:-4px;left:0;width:12px;margin-left:-6px;background:#fff;border:3px solid #1e1b2e;border-radius:6px}
 .call .duel{font-size:clamp(28px,8.5vw,44px);text-align:center;line-height:1.05}.call .duel small{display:block;font-size:.5em;margin:2px 0}
+
+/* exit confirm */
+.modal{position:fixed;inset:0;z-index:40;background:rgba(20,10,8,.6);display:flex;align-items:center;justify-content:center;padding:24px}
+.mbox{width:100%;max-width:340px;background:var(--paper);color:#2b2118;border:3px solid #1e1b2e;border-radius:22px;padding:18px 18px 20px;text-align:center;box-shadow:0 6px 0 #1e1b2e;animation:pop .3s cubic-bezier(.3,1.5,.5,1)}
+.mbox .mjudge{width:120px;margin:-6px auto 4px;display:block}
+.mbox h2{font-size:26px;color:#b3261e}
+.mbox p{margin:6px 0 14px;font-weight:700}
