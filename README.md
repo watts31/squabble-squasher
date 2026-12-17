@@ -8,6 +8,9 @@ An installable web app (PWA) for Android and iPhone, backed by Supabase. Players
 - Accounts: email + password sign-up, password reset
 - Rivalries: invite someone with a link or code; each rivalry keeps its own squabbles, record and appeals
 - Practice mode: squabble against Bailiff Bob, a local bot, without inviting anyone (stays on the device)
+- Households: one invite link for a family or roommates (up to 8), "Everybody plays" group cases (last place gets squashed), household standings and titles, 1-on-1 challenges without invites, and a Practice House with bots
+
+Households need `supabase/households.sql` run once after `schema.sql`.
 - Squabble contracts with configurable stakes (winner picks, loser picks, loser does it, veto, custom)
 - Sign with your finger, or amend with counter-offers until both sign
 - Three games, best of 3, playable on your own time or live: Rock Paper Scissors, Quick Draw (fastest reaction after DRAW!), Stop the Bar (stop the slider closest to center)

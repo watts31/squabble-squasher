@@ -358,3 +358,27 @@ button img,button svg,.item svg{pointer-events:none}
 
 .ctab{background:#ffd23f;color:#1e1b2e;border:2px solid #1e1b2e}
 .dk{display:inline-block;vertical-align:middle;margin-left:6px;background:#c22b20;color:#fff;font-family:Nunito,sans-serif;font-weight:800;font-size:12px;padding:2px 9px;border-radius:999px;border:2px solid var(--line)}
+
+/* ===== households ===== */
+.lb{width:100%;border-collapse:collapse;font-size:15px;background:var(--paper);color:#2b2118;border:3px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 5px 0 var(--line);margin-bottom:14px}
+.lb caption{caption-side:top;text-align:left;font-family:"Lilita One",sans-serif;font-size:20px;padding:0 0 8px;color:var(--ink)}
+.lb th,.lb td{padding:8px 8px;text-align:center;border-bottom:1px solid rgba(43,33,24,.15)}
+.lb th{font-family:"Lilita One",sans-serif;font-weight:400;font-size:13px;color:#7a6a58}
+.lb td:nth-child(2),.lb th:nth-child(2){text-align:left}
+.lb tr:last-child td{border-bottom:0}
+.lb .rk{font-family:"Lilita One",sans-serif;font-size:18px;width:34px}
+.lb .me td{background:#fff3c4}
+.lb .ttl{display:block;font-size:11px;font-weight:800;color:#b3261e}
+.mem{display:flex;align-items:center;gap:10px;background:var(--card);border:3px solid var(--line);border-radius:14px;padding:8px 10px;margin-bottom:8px;box-shadow:0 3px 0 var(--line)}
+.mem b{flex:1;font-size:16px}
+.mem .av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-family:"Lilita One",sans-serif;color:#fff;border:2.5px solid var(--line)}
+.mem .link{min-height:36px;padding:0}
+.ffa-list{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:12px 0 6px}
+.ffa-list span{font-family:"Lilita One",sans-serif;font-size:15px;color:#fff;padding:3px 10px;border:2.5px solid #1e1b2e;border-radius:10px;box-shadow:0 2px 0 #1e1b2e}
+.rank{list-style:none;margin:8px 0 0;padding:0;text-align:left;font-family:Nunito,sans-serif;font-size:15px}
+.rank li{display:flex;justify-content:space-between;gap:8px;padding:5px 8px;border-radius:8px}
+.rank li:nth-child(odd){background:rgba(43,33,24,.06)}
+.rank li.first{font-weight:800;color:#0d7c73}.rank li.last{font-weight:800;color:#c22b20}
+.call .ranks{font-size:clamp(18px,5.5vw,26px);text-align:left;line-height:1.35}
+.cf-clip{left:4px!important;margin-left:0!important;top:-16px}
+.cf-no{margin-left:20px}

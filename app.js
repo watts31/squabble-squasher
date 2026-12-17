@@ -61,6 +61,9 @@ let pending = null;                       // local edit in progress {kind, id, t
 let animating = false, needRender = false;
 let inviteCode = null;                    // invite from the link that opened the app
 let signUpMode = false, recovering = false;
+let houses = [];                          // households I'm in: {id, name, owner, invite_code, members:[ids], practice?}
+let curHouse = null;                      // open household id
+let houseCode = null;                     // household invite from the link
 
 /* ---------- helpers ---------- */
 function go(s) {
@@ -114,16 +117,20 @@ const inviteLink = code => location.origin + location.pathname + '?invite=' + co
 /* ---------- practice mode: a local bot opponent ---------- */
 const BOT = 'bot', PRACTICE = 'practice', BOT_NAME = 'Bailiff Bob';
 const prKey = () => 'ss_practice_' + me.id;
-const isPractice = id => id === PRACTICE || get(id)?.rivalry === PRACTICE;
+const PH = 'practice-house', BOT2 = 'bot2', BOT3 = 'bot3', BOTS = [BOT, BOT2, BOT3];
+const BOT_NAMES = {[BOT]: 'Bailiff Bob', [BOT2]: 'Clerk Carla', [BOT3]: 'Juror Jim'};
+const isPractice = id => id === PRACTICE || id === PH || get(id)?.rivalry === PRACTICE || get(id)?.household === PH;
+function practiceHouse() { return {id: PH, name: 'Practice House', owner: me.id, members: [me.id, BOT, BOT2, BOT3], practice: true}; }
 function practiceRiv() { return {id: PRACTICE, player_a: me.id, player_b: BOT, appeals: LS.get(prKey() + '_appeals', {}), practice: true, created_at: ''}; }
-function savePractice() { LS.set(prKey(), rows.filter(r => r.rivalry === PRACTICE).slice(0, 30)); }
+function savePractice() { LS.set(prKey(), rows.filter(r => r.rivalry === PRACTICE || r.household === PH).slice(0, 40)); }
 let botSigCache = null;
-function botSig() {
- if (botSigCache) return botSigCache;
+const botSigs = {};
+function botSig(who = BOT) {
+ if (botSigs[who]) return botSigs[who];
  const c = document.createElement('canvas'); c.width = 360; c.height = 120; const x = c.getContext('2d');
  x.fillStyle = '#fdf5e1'; x.fillRect(0, 0, 360, 120); x.fillStyle = '#1d2a6b';
- x.font = 'italic 44px "Brush Script MT", "Segoe Script", cursive'; x.fillText('Bailiff Bob', 30, 78);
- return botSigCache = c.toDataURL('image/jpeg', .7);
+ x.font = 'italic 44px "Brush Script MT", "Segoe Script", cursive'; x.fillText(BOT_NAMES[who] || 'Bailiff Bob', 30, 78);
+ return botSigs[who] = c.toDataURL('image/jpeg', .7);
 }
 function localUpdate(id, fn) {
  const row = get(id); if (!row) return null;
@@ -136,6 +143,13 @@ function localUpdate(id, fn) {
 function botTick(id) {
  setTimeout(() => {
   const row = get(id); if (!row) return; const d = row.data;
+  if (d.ffa) {
+   if (d.phase !== 'match') return;
+   const todo = d.players.filter(p => BOTS.includes(p) && (!d.sig[p] || !has(d.rounds[0], p)));
+   if (!todo.length) return;
+   if (localUpdate(id, x => { for (const p of todo) { x.sig[p] = x.sig[p] || botSig(p); if (!has(x.rounds[0], p)) { x.rounds[0].picks[p] = botMove(x.game, 1); x.rounds[0].order.push(p); } } resolveFFA(x); })) refreshView(id);
+   return;
+  }
   if (d.phase === 'contract' && d.reviewer === BOT) {
    if (localUpdate(id, x => { x.sig[BOT] = botSig(); x.phase = 'match'; x.reviewer = null; x.rounds = [{picks:{}}]; x.matchNo = (x.matchNo || 0) + 1; })) {
     toast(d.mode === 'appeal' ? `${BOT_NAME} accepted your appeal. Double or nothing!` : `${BOT_NAME} signed. Let's play!`); refreshView(id); }
@@ -170,6 +184,17 @@ function score(d) {
 const completed = d => (d.rounds || []).filter(r => d.players.every(p => has(r, p)));
 
 function statusOf(d, ridOverride) {
+ if (d.ffa) {
+  if (d.phase === 'match') {
+   if (!d.sig[me.id]) return {hot:1, t:`${nm(d.author)} filed a group case. Sign and play`};
+   if (!has(d.rounds[0], me.id)) return {hot:1, t:'Your turn'};
+   const left = d.players.filter(p => !has(d.rounds[0], p));
+   return {t:`Waiting on ${left.map(nm).join(', ')}`};
+  }
+  if (d.phase === 'verdict') return {t:`${nm(d.result.wp)} won · ${nm(d.result.lp)} came last`, done:1};
+  if (d.phase === 'rejected') return {t:`Torn up by ${nm(d.rejectedBy)}`, done:1};
+  return {t:''};
+ }
  const r = rivals.find(x => x.id === (ridOverride || curRiv));
  const o = nm(otherOf(r));
  if (d.phase === 'contract') {
@@ -195,12 +220,20 @@ async function fetchAll() {
   sb.from('squabbles').select('*').order('updated_at', {ascending:false}).limit(200)]);
  if (e1 || e2) { toast('Could not load: ' + (e1 || e2).message); return; }
  rivals = rv; rows = sq;
- rivals.unshift(practiceRiv()); names[BOT] = BOT_NAME;
+ rivals.unshift(practiceRiv()); Object.assign(names, BOT_NAMES);
+ await fetchHouses();
  rows = rows.concat(LS.get(prKey(), []));
  await fetchNames();
 }
+async function fetchHouses() {
+ houses = [practiceHouse()];
+ const [{data: hs, error: e1}, {data: ms, error: e2}] = await Promise.all([sb.from('households').select('*'), sb.from('household_members').select('*')]);
+ if (e1 || e2) { if (!/does not exist|schema cache|relation/i.test((e1 || e2).message)) toast('Could not load households: ' + (e1 || e2).message); return; }
+ for (const h of hs || []) houses.push({...h, members: (ms || []).filter(m => m.household === h.id).sort((a, b) => (a.joined_at || '').localeCompare(b.joined_at || '')).map(m => m.member)});
+}
+const house = () => houses.find(h => h.id === curHouse) || null;
 async function fetchNames() {
- const ids = [...new Set(rivals.flatMap(r => [r.player_a, r.player_b]).filter(x => x && x !== me.id && x !== BOT))];
+ const ids = [...new Set(rivals.flatMap(r => [r.player_a, r.player_b]).concat(houses.flatMap(h => h.members)).filter(x => x && x !== me.id && !BOTS.includes(x)))];
  if (!ids.length) return;
  const {data} = await sb.from('profiles').select('id,name').in('id', ids);
  for (const p of data || []) names[p.id] = p.name;
@@ -218,7 +251,7 @@ async function fetchRivalry(id) {
  return data;
 }
 function upsertRow(row, quiet) {
- if (!rivals.some(r => r.id === row.rivalry)) return;
+ if (!rivals.some(r => r.id === row.rivalry) && !houses.some(h => h.id === row.household)) return;
  const i = rows.findIndex(r => r.id === row.id);
  if (i >= 0) { if (rows[i].version > row.version) return; rows[i] = row; } else rows.unshift(row);
  rows.sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''));
@@ -234,6 +267,13 @@ async function upsertRival(r, quiet) {
  if (!quiet) refreshView();
 }
 async function insertRow(d) {
+ if (d.ffa) {
+  if (d.house === PH) { const row = {id: 'p-' + Date.now(), household: PH, rivalry: null, data: d, status: d.phase, version: 1, updated_at: new Date().toISOString(), created_at: new Date().toISOString()};
+   rows.unshift(row); savePractice(); botTick(row.id); return row; }
+  const {data, error} = await sb.from('squabbles').insert({household: d.house, data: d, status: d.phase, version: 1}).select().single();
+  if (error) { toast('Could not file: ' + error.message); return null; }
+  upsertRow(data, true); return data;
+ }
  if (curRiv === PRACTICE) {
   const row = {id: 'p-' + Date.now(), rivalry: PRACTICE, data: d, status: d.phase, version: 1, updated_at: new Date().toISOString()};
   rows.unshift(row); savePractice(); botTick(row.id); return row;
@@ -272,6 +312,8 @@ function subscribe() {
  channel = sb.channel('me-' + me.id)
   .on('postgres_changes', {event:'*', schema:'public', table:'squabbles'}, p => { if (p.new && p.new.id) upsertRow(p.new); })
   .on('postgres_changes', {event:'*', schema:'public', table:'rivalries'}, p => { if (p.new && p.new.id) upsertRival(p.new); })
+  .on('postgres_changes', {event:'*', schema:'public', table:'household_members'}, async () => { await fetchHouses(); await fetchNames(); refreshView(); })
+  .on('postgres_changes', {event:'*', schema:'public', table:'households'}, async () => { await fetchHouses(); refreshView(); })
   .subscribe();
 }
 
@@ -279,6 +321,7 @@ function subscribe() {
 function refreshView(id) {
  if (screen === 'rivals') return renderRivals();
  if (screen === 'home') return renderHome();
+ if (screen === 'house') return renderHouse();
  if (!cur || (id && id !== cur)) return;
  if (['draft','appeal','sent','binding','denied'].includes(screen)) return;
  if (screen === 'contract' && (pending || ($('padBox').style.display !== 'none' && pad.has()))) return;
@@ -294,6 +337,8 @@ async function boot() {
  sb = window.supabase.createClient(cfg.url, cfg.anonKey);
  const qs = new URLSearchParams(location.search);
  inviteCode = (qs.get('invite') || '').toUpperCase() || null;
+ houseCode = (qs.get('house') || '').toUpperCase() || null;
+ if (houseCode) LS.set('ss_house', houseCode); else houseCode = LS.get('ss_house', null);
  if (inviteCode) LS.set('ss_invite', inviteCode); else inviteCode = LS.get('ss_invite', null);
  sb.auth.onAuthStateChange((ev, session) => {
   if (ev === 'PASSWORD_RECOVERY') { recovering = true; go('reset'); return; }
@@ -307,6 +352,11 @@ async function boot() {
 async function showAuth() {
  go('auth'); renderAuth();
  const b = $('inviteBanner');
+ if (houseCode && !inviteCode) {
+  const {data} = await sb.rpc('house_invite_info', {code: houseCode});
+  if (data) { const [hn, on] = String(data).split('|'); b.style.display = 'block'; b.innerHTML = `<b>${esc(on)}</b> invited you to join <b>${esc(hn)}</b> on Squabble Squasher! Create an account (or sign in) to join.`; if (!signUpMode) { signUpMode = true; renderAuth(); } }
+  return;
+ }
  if (!inviteCode) { b.style.display = 'none'; return; }
  const {data} = await sb.rpc('invite_info', {code: inviteCode});
  if (data) { b.style.display = 'block'; b.innerHTML = `<b>${esc(data)}</b> challenged you to Squabble Squasher! Create an account (or sign in) to accept.`; if (!signUpMode) { signUpMode = true; renderAuth(); } }
@@ -370,6 +420,9 @@ async function afterSignIn(user, nameHint) {
  subscribe();
  if (location.search || location.hash) history.replaceState(history.state, '', location.pathname);
  if (inviteCode) { const code = inviteCode; inviteCode = null; LS.del('ss_invite'); if (await acceptInvite(code)) return; }
+ if (houseCode) { const code = houseCode; houseCode = null; LS.del('ss_house');
+  const {data: hid, error} = await sb.rpc('join_household', {code});
+  if (error) toast(error.message); else { await fetchHouses(); await fetchNames(); toast(`Welcome to ${houses.find(h => h.id === hid)?.name || 'the household'}!`); return openHouse(hid); } }
   renderRivals(); go('rivals');
 }
 async function acceptInvite(code) {
@@ -389,7 +442,7 @@ function renderRivals() {
  $('pickRival').style.display = 'none';
  $('hello').textContent = `Hi, ${me.name}!`;
  const live = rivals.filter(r => r.player_b && !r.practice).concat(rivals.filter(r => r.practice)), open = rivals.filter(r => !r.player_b);
- const activeRows = rows.filter(x => rivals.some(r => r.id === x.rivalry) && ['contract','match'].includes(x.data.phase));
+ const activeRows = rows.filter(x => (rivals.some(r => r.id === x.rivalry) || houses.some(h => h.id === x.household)) && ['contract','match'].includes(x.data.phase));
  const hotRows = activeRows.filter(x => statusOf(x.data, x.rivalry).hot);
  const docketRows = hotRows.concat(activeRows.filter(x => !hotRows.includes(x)));
  const n = hotRows.length;
@@ -398,7 +451,7 @@ function renderRivals() {
   ? `<div><b>${n} squabble${n === 1 ? '' : 's'} need${n === 1 ? 's' : ''} you</b><span>Court is waiting on your move.</span></div>`
   : live.length ? `<div><b>Court is adjourned</b><span>Nothing waiting on you. Start a new squabble?</span></div>`
   : `<div><b>Welcome to court</b><span>Practice with Bailiff Bob, or invite someone to start a real rivalry.</span></div>`);
- const item = x => caseCard(x, true);
+ const item = x => x.data.ffa ? groupCard(x) : caseCard(x, true);
  $('needsYou').innerHTML = docketRows.length ? `<div class="sec">Your docket${n ? ` <span class="dk">${n} need${n === 1 ? 's' : ''} you</span>` : ''}</div>` + docketRows.slice(0, 8).map(item).join('') : '';
  const card = r => {
   const list = rows.filter(x => x.rivalry === r.id), sts = list.map(x => statusOf(x.data, r.id));
@@ -409,6 +462,7 @@ function renderRivals() {
  const pend = r => `<div class="item" style="cursor:default"><i class="sw ring"></i><div style="flex:1"><b>Invite waiting</b><span>Code ${esc(r.invite_code)} · not accepted yet</span><div style="display:flex;gap:6px;margin-top:6px"><button class="link" data-copy="${esc(r.invite_code)}" style="padding:0">Copy link</button><button class="link" data-cancel="${r.id}" style="padding:0">Cancel</button></div></div></div>`;
  $('rivalList').innerHTML = live.map(card).join('') + open.map(pend).join('');
  $('inviteBtn').textContent = live.length > 1 ? 'Invite someone else' : 'Invite a real rival';
+ renderHouseList();
  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
  $('installTip').textContent = standalone ? '' : 'Tip: browser menu → "Install app" to put it on your home screen.';
 }
@@ -491,9 +545,12 @@ $('newSq').onclick = () => {
 /* ---------- route a squabble to its screen ---------- */
 function openSquabble(id) {
  cur = id; const r = get(id); if (!r) return toHome();
- curRiv = r.rivalry;
+ curRiv = r.rivalry; curHouse = r.household || null;
+ if (r.data.ffa) return openGroupCase(r);
  const d = r.data;
  pending = null;
+ const fresh = Date.now() - new Date(r.updated_at || 0).getTime() < 30 * 60 * 1000;
+ if (d.phase === 'verdict' && fresh && LS.get('ss_seen_' + r.id + '_' + (d.matchNo || 1), 0) < completed(d).length) { go('match'); return renderMatch(); }
  if (d.phase === 'contract') { renderContract(d, d.reviewer === me.id ? 'review' : 'waiting'); return go('contract'); }
  if (d.phase === 'match') { go('match'); return renderMatch(); }
  if (d.phase === 'verdict') { renderVerdict(d); return go('verdict'); }
@@ -502,11 +559,12 @@ function openSquabble(id) {
   return go('rejected');
  }
 }
-const toHome = () => { stopMinigames(); cur = null; pending = null; if (!riv()) { renderRivals(); return go('rivals'); } renderHome(); go('home'); };
+const toHome = () => { stopMinigames(); cur = null; pending = null; if (!riv() && house()) { renderHouse(); return go('house'); } if (!riv()) { renderRivals(); return go('rivals'); } renderHome(); go('home'); };
 ['rejHome','mBack','vHome'].forEach(i => $(i).onclick = toHome);
 
 /* ---------- draft ---------- */
 function renderDraft() {
+ if (pending.kind === 'ffa') return renderGroupDraft();
  const t = pending.terms, am = pending.kind !== 'new';
  $('draftTitle').textContent = am ? 'Amend the terms' : 'Draft the terms';
  $('amendTag').style.display = pending.kind === 'amend' ? 'inline-block' : 'none';
@@ -519,6 +577,16 @@ function renderDraft() {
  $('customWrap').style.display = t.stake === 'custom' ? 'block' : 'none';
  $('toContract').textContent = am ? 'Review the new terms' : 'Write up the contract';
 }
+function renderGroupDraft() {
+ const t = pending.terms;
+ $('draftTitle').textContent = 'Everybody plays'; $('amendTag').style.display = 'none';
+ $('q').value = t.q; $('custom').value = t.custom;
+ const ST = [['loser_does','Last place does it','Chores and errands: lowest score handles it.'],['loser_picks','Last place picks','Nobody wants to decide? Last place has to.'],['winner_picks','Winner picks','Top score gets the final say.'],['custom','Custom terms','Write your own stakes for last place.']];
+ $('stakes').innerHTML = ST.map(([k, n, x]) => `<button class="opt${t.stake === k ? ' on' : ''}" data-k="${k}"><i class="dot"></i><div><b>${n}</b><span>${x}</span></div></button>`).join('');
+ $('games').innerHTML = GAMES.filter(g => g[0] !== 'rps').map(([k, n, x]) => `<button class="opt${t.game === k ? ' on' : ''}" data-k="${k}"><i class="dot"></i><div><b>${n}</b><span>${x}</span></div></button>`).join('');
+ $('customWrap').style.display = t.stake === 'custom' ? 'block' : 'none';
+ $('toContract').textContent = 'Write up the group case';
+}
 const readDraft = () => { pending.terms.q = $('q').value.trim(); pending.terms.custom = $('custom').value.trim(); };
 $('cats').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; readDraft(); pending.terms.cat = b.dataset.k; pending.catPicked = true; renderDraft(); };
 $('stakes').onclick = e => { const b = e.target.closest('.opt'); if (!b) return; readDraft(); pending.terms.stake = b.dataset.k; renderDraft(); if (b.dataset.k === 'custom') $('custom').focus(); };
@@ -528,7 +596,7 @@ $('q').addEventListener('input', () => { if (!pending) return; pending.catPicked
  if (!pending.typePicked) { const ty = guessType({...pending.terms, q: $('q').value}); if (ty !== pending.terms.type) { readDraft(); renderDraft(); } }
  if (pending.catPicked) return; const v = $('q').value;
  for (const k in KEYS) if (KEYS[k].test(v)) { if (pending.terms.cat !== k) { readDraft(); pending.terms.cat = k; renderDraft(); } return; } });
-$('draftBack').onclick = () => { if (pending?.from === 'main') { curRiv = null; renderRivals(); return go('rivals'); } if (pending?.kind === 'new' || !cur) return toHome(); openSquabble(cur); };
+$('draftBack').onclick = () => { if (pending?.kind === 'ffa') { renderHouse(); return go('house'); } if (pending?.from === 'main') { curRiv = null; renderRivals(); return go('rivals'); } if (pending?.kind === 'new' || !cur) return toHome(); openSquabble(cur); };
 $('toContract').onclick = () => {
  readDraft(); const t = pending.terms;
  if (!t.q) { $('q').focus(); $('q').placeholder = 'Tell us what the squabble is'; return; }
@@ -543,6 +611,8 @@ function nextCaseNo() {
  return `${yy}-${String(max + 1).padStart(3, '0')}`;
 }
 function previewData() {
+ if (pending.kind === 'ffa') { const h = houses.find(x => x.id === pending.house);
+  return {...pending.terms, ffa: true, house: h.id, no: pending.no || (pending.no = nextHouseCaseNo(h.id)), author: me.id, players: [...h.members], sig: {}, mode: 'contract', rounds: [{picks: {}, order: []}], phase: 'match'}; }
  const p = partner();
  if (pending.kind === 'new') return {...pending.terms, no: pending.no || (pending.no = nextCaseNo()), author: me.id, players: [me.id, p], counter: 0, sig: {}, mode: 'contract'};
  const d = clone(get(pending.id).data);
@@ -672,6 +742,7 @@ function bragFor(d, rid) {
 }
 
 function docHTML(d) {
+ if (d.ffa) return ffaDocHTML(d);
  const a = d.author, b = d.players.find(x => x !== a);
  const n = Object.keys(d.sig || {}).length;
  const stamp = n >= 2 ? '<div class="cf-stamp ok">APPROVED</div>' : n === 1 ? '<div class="cf-stamp">FILED</div>' : '';
@@ -699,20 +770,25 @@ function docHTML(d) {
 }
 function renderContract(d, mode) {
  const ap = d.mode === 'appeal';
- $('cTitle').textContent = ap ? 'Notice of appeal' : 'Case file';
+ $('cTitle').textContent = d.ffa ? 'Group case' : ap ? 'Notice of appeal' : 'Case file';
  $('paperBody').innerHTML = docHTML(d);
  $('paper').classList.toggle('sealed', Object.keys(d.sig || {}).length > 0);
  $('padBox').style.display = mode === 'waiting' ? 'none' : 'block';
  $('padLabel').textContent = `${nm(me.id)}, sign here`;
  const a = $('acts');
  $('cBack').onclick = () => { if (mode === 'author') { pending.kind.startsWith('appeal') ? (renderAppeal(), go('appeal')) : (renderDraft(), go('draft')); } else toHome(); };
- if (mode === 'waiting') {
+ if (mode === 'ffaReview') {
+  a.className = 'acts';
+  a.innerHTML = `<button class="btn teal" id="aSign">Sign and play</button><button class="btn ghost" id="aRej">Object (tear it up)</button>`;
+  $('aSign').onclick = ffaSign; $('aRej').onclick = ffaReject;
+  $('cBack').onclick = toHome;
+ } else if (mode === 'waiting') {
   a.className = 'acts';
   a.innerHTML = `<div class="wait">${JD.svg(judgeOf(d))}${esc(JD.list[judgeOf(d)].short)} is dozing on the bench. Waiting for ${esc(nm(d.reviewer))} to ${ap ? 'respond to the appeal' : 'sign'}. This updates on its own.</div><button class="btn ghost" id="aHome">Back to squabbles</button>`;
   $('aHome').onclick = toHome;
  } else if (mode === 'author') {
   a.className = 'acts';
-  a.innerHTML = `<button class="btn red" id="aSend">${pending.kind === 'new' ? 'Sign and file' : ap && pending.kind === 'appeal' ? 'Sign and file appeal' : 'Sign and send revision'}</button>`;
+  a.innerHTML = `<button class="btn red" id="aSend">${pending.kind === 'ffa' ? 'Sign, file and play' : pending.kind === 'new' ? 'Sign and file' : ap && pending.kind === 'appeal' ? 'Sign and file appeal' : 'Sign and send revision'}</button>`;
   $('aSend').onclick = sendAuthor;
  } else {
   const isWinner = ap && me.id === d.origWinner;
@@ -737,6 +813,14 @@ async function sendAuthor() {
  try {
   const sig = pad.data(), p = partner(), k = pending.kind;
   let row;
+  if (k === 'ffa') {
+   const d = previewData(); d.sig = {[me.id]: sig};
+   row = await insertRow(d);
+   if (!row) return;
+   cur = row.id; pending = null; SFX.stamp(); SFX.paper();
+   $('sentMsg').textContent = 'Group case filed'; $('sentSub').textContent = `Everyone in ${houses.find(h => h.id === d.house)?.name || 'the household'} can sign and play.`;
+   go('sent'); await wait(1600); return openSquabble(cur);
+  }
   if (k === 'new') {
    const d = previewData(); d.sig = {[me.id]: sig}; d.editor = me.id; d.reviewer = p; d.phase = 'contract'; d.appealed = false;
    row = await insertRow(d);
@@ -841,6 +925,7 @@ $('appealBtn').onclick = () => {
 
 /* ---------- verdict ---------- */
 function renderVerdict(d) {
+ if (d.ffa) return renderGroupVerdict(d);
  const r = d.result;
  const jk = 'right';
  $('vJudge').innerHTML = JD.svg(jk); $('vQuote').textContent = `${JD.list[jk].short}: “${r.quote || JD.list[jk].verdict(nm(r.wp))}”`;
@@ -898,8 +983,9 @@ function setScore(d, upto) {
 }
 async function renderMatch() {
  const row = get(cur); if (!row) return toHome();
- const d = row.data, o = other(me.id);
  if (animating) { needRender = true; return; }
+ if (row.data.ffa) return renderGroupMatch(row);
+ const d = row.data, o = other(me.id);
  $('scene').className = 'scene court';
  $('nYou').textContent = nm(me.id); $('nThem').textContent = nm(o);
  $('mJudge').innerHTML = JD.svg(judgeOf(d));
@@ -993,7 +1079,7 @@ async function submitMove(v) {
   if (d.phase !== 'match') return false;
   const r = d.rounds[d.rounds.length - 1]; if (has(r, me.id)) return false;
   r.picks[me.id] = v;
-  resolveRound(d);
+  if (d.ffa) { r.order.push(me.id); resolveFFA(d); } else resolveRound(d);
  });
  if (!row) { lockPicks(false); setPanel(get(cur)?.data.game || 'rps', 'idle'); return; }
  renderMatch();
@@ -1041,8 +1127,207 @@ $('barBtn').addEventListener('pointerdown', e => {
  }
 });
 
+/* ================= households & group cases ================= */
+const AV_COLORS = ['#12a89c','#ff6b3d','#6c5ce7','#e0b52b','#e84393','#2d98da','#20bf6b','#8854d0'];
+const avColor = (h, pid) => AV_COLORS[Math.max(0, h.members.indexOf(pid)) % AV_COLORS.length];
+const houseRows = hid => rows.filter(r => r.household === hid);
+const houseLink = code => location.origin + location.pathname + '?house=' + code;
+
+function houseStats(h) {
+ const st = {}; for (const m of h.members) st[m] = {played: 0, wins: 0, lasts: 0, oneVone: 0};
+ for (const x of houseRows(h.id)) { const d = x.data; if (!d.ffa || d.phase !== 'verdict') continue;
+  for (const p of d.players) if (st[p]) st[p].played++;
+  if (st[d.result.wp]) st[d.result.wp].wins++; if (st[d.result.lp]) st[d.result.lp].lasts++; }
+ return st;
+}
+function houseTitles(h, st) {
+ const t = {}, m = h.members.filter(p => st[p].played > 0); if (!m.length) return t;
+ const add = (p, x) => (t[p] = t[p] || []).push(x);
+ const top = Math.max(...m.map(p => st[p].wins)); if (top > 0) m.filter(p => st[p].wins === top).forEach(p => add(p, 'Household Champ'));
+ const dish = Math.max(...m.map(p => st[p].lasts)); if (dish > 0) m.filter(p => st[p].lasts === dish).forEach(p => add(p, 'On Dish Duty'));
+ m.filter(p => st[p].played >= 3 && st[p].lasts === 0).forEach(p => add(p, 'Chore Dodger'));
+ return t;
+}
+function renderHouseList() {
+ $('houseList').innerHTML = houses.map(h => {
+  const st = houseStats(h), titles = houseTitles(h, st), champ = h.members.find(p => (titles[p] || []).includes('Household Champ'));
+  const hot = houseRows(h.id).filter(x => statusOf(x.data).hot).length;
+  return `<button class="item${hot ? ' hot' : ''}" data-h="${esc(h.id)}"><i class="sw ring"></i><div><b>${esc(h.name)}${h.practice ? ' <small style="opacity:.7">(bots)</small>' : ''}</b><span>${h.members.length} members${hot ? ` · ${hot} need${hot === 1 ? 's' : ''} you` : ''}${champ ? ` · 👑 ${esc(nm(champ))}` : ''}</span></div></button>`;
+ }).join('');
+}
+$('houseList').onclick = e => { const b = e.target.closest('[data-h]'); if (b) openHouse(b.dataset.h); };
+$('houseBtn').onclick = () => { $('newHouse').hidden = false; $('houseBtn').hidden = true; $('houseName').focus(); };
+$('houseCreate').onclick = async () => {
+ const name = $('houseName').value.trim(); $('houseErr').textContent = '';
+ if (!name) { $('houseErr').textContent = 'Give your household a name.'; return; }
+ const code = newCode();
+ const {data: h, error} = await sb.from('households').insert({name, owner: me.id, invite_code: code}).select().single();
+ if (error) { $('houseErr').textContent = /does not exist|schema cache|relation/i.test(error.message) ? 'Households need one more database step. Ask Claude for the households SQL.' : error.message; return; }
+ const {error: e2} = await sb.from('household_members').insert({household: h.id, member: me.id});
+ if (e2) { $('houseErr').textContent = e2.message; return; }
+ $('houseName').value = ''; $('newHouse').hidden = true; $('houseBtn').hidden = false;
+ await fetchHouses(); toast(`${name} is open for business!`); openHouse(h.id);
+};
+function openHouse(id) { curHouse = id; curRiv = null; cur = null; pending = null; renderHouse(); go('house'); }
+$('houseBack').onclick = () => { curHouse = null; renderRivals(); go('rivals'); };
+function renderHouse() {
+ const h = house(); if (!h) { renderRivals(); return go('rivals'); }
+ $('houseTitle').textContent = h.name;
+ const st = houseStats(h), titles = houseTitles(h, st);
+ const order = [...h.members].sort((a, b) => st[b].wins - st[a].wins || st[a].lasts - st[b].lasts || nm(a).localeCompare(nm(b)));
+ const any = order.some(p => st[p].played);
+ $('houseBoard').innerHTML = `<div class="sec" style="margin-top:4px">Household standings</div><table class="lb"><thead><tr><th>#</th><th>Member</th><th>Wins</th><th>Last place</th><th>Played</th></tr></thead><tbody>`
+  + order.map((p, i) => `<tr${p === me.id ? ' class="me"' : ''}><td class="rk">${any ? (i === 0 && st[p].wins ? '👑' : i + 1) : '–'}</td><td>${esc(nm(p))}${(titles[p] || []).map(t => `<span class="ttl">${esc(t)}</span>`).join('')}</td><td>${st[p].wins}</td><td>${st[p].lasts}</td><td>${st[p].played}</td></tr>`).join('')
+  + `</tbody></table>` + (any ? '' : '<p class="note" style="margin-top:-6px">No group cases yet. Tap "Everybody plays" to start one.</p>');
+ const list = houseRows(h.id), active = list.filter(x => x.data.phase === 'match'), done = list.filter(x => x.data.phase !== 'match');
+ const hot = active.filter(x => statusOf(x.data).hot), docket = hot.concat(active.filter(x => !hot.includes(x)));
+ $('houseLists').innerHTML = `<div class="sec">Household docket${hot.length ? ` <span class="dk">${hot.length} need${hot.length === 1 ? 's' : ''} you</span>` : ''}</div>`
+  + (docket.length ? docket.map(x => groupCard(x)).join('') : '<p class="empty">Nothing on the docket.</p>')
+  + (done.length ? `<div class="sec">Closed cases</div>` + done.slice(0, 5).map(x => groupCard(x)).join('') : '');
+ $('memberList').innerHTML = h.members.map(p => `<div class="mem"><span class="av" style="background:${avColor(h, p)}">${esc(nm(p)[0] || '?')}</span><b>${esc(nm(p))}${p === h.owner ? ' <small style="opacity:.6">(owner)</small>' : ''}</b>${p !== me.id ? `<button class="link" data-ch="${esc(p)}">Challenge 1-on-1</button>` : '<small style="opacity:.6">you</small>'}</div>`).join('');
+ $('houseInvite').hidden = !!h.practice;
+ if (!h.practice) $('houseLink').textContent = houseLink(h.invite_code);
+ $('ffaBtn').disabled = h.members.length < 3 && !h.practice;
+ $('ffaBtn').textContent = h.members.length < 3 && !h.practice ? 'Everybody plays (needs 3+ members)' : 'Everybody plays';
+}
+$('houseLists').onclick = e => { const b = e.target.closest('[data-id]'); if (b) openSquabble(b.dataset.id); };
+$('houseCopy').onclick = async () => { const h = house(); try { await navigator.clipboard.writeText(`Join ${h.name} on Squabble Squasher and let's settle things: ${houseLink(h.invite_code)}`); toast('Household invite copied!'); } catch { toast('Copy failed. Long-press the link to copy it.'); } };
+$('memberList').onclick = async e => {
+ const b = e.target.closest('[data-ch]'); if (!b) return; const p = b.dataset.ch;
+ if (BOTS.includes(p)) { if (p === BOT) return openRivalry(PRACTICE); return toast(`${nm(p)} only plays group cases. Try Bailiff Bob for 1-on-1.`); }
+ const {data: rid, error} = await sb.rpc('challenge_member', {other: p});
+ if (error) return toast(error.message);
+ await fetchAll(); openRivalry(rid);
+};
+$('ffaBtn').onclick = () => {
+ const h = house(); if (!h) return;
+ pending = {kind:'ffa', house: h.id, terms:{q:'', cat:'court', stake:'loser_does', custom:'', game:'qd', type:'right'}, catPicked:true, typePicked:true};
+ renderDraft(); go('draft');
+};
+function groupCard(x) {
+ const d = x.data, s = statusOf(d), g = d.game;
+ let kind, stamp;
+ if (d.phase === 'verdict') { kind = d.result.wp === me.id ? 'won' : d.result.lp === me.id ? 'lost' : 'wait'; stamp = d.result.wp === me.id ? 'WON' : d.result.lp === me.id ? 'LAST' : 'SAFE'; }
+ else if (d.phase === 'rejected') { kind = 'torn'; stamp = 'TORN UP'; }
+ else if (s.hot) { kind = 'hot'; stamp = 'YOUR MOVE'; } else { kind = 'wait'; stamp = 'PENDING'; }
+ return `<button class="case ${kind}" data-id="${x.id}"><span class="ctab">#${esc(d.no)}</span><span class="cicon">${GAME_ICON[g]}</span>
+  <span class="cbody"><b>${esc(d.q)}</b><span>${d.players.length} players · ${esc(s.t)}</span><small>${esc(gameName(g))} · ${whenStr(d.phase === 'verdict' ? x.updated_at : (x.created_at || x.updated_at))}</small></span><span class="cstamp">${stamp}</span></button>`;
+}
+function nextHouseCaseNo(hid) {
+ const yy = String(new Date().getFullYear()).slice(-2); let max = 0;
+ for (const r of houseRows(hid)) { const m = /^(\d\d)-(\d+)$/.exec(String(r.data.no)); if (m && m[1] === yy) max = Math.max(max, +m[2]); }
+ return `${yy}-${String(max + 1).padStart(3, '0')}`;
+}
+function ffaTerms(d, w, l) {
+ const W = nm(w), L = nm(l);
+ return {winner_picks:`${W} came out on top and makes the call.`, loser_picks:`${L} came in last and has to decide.`, loser_does:`${L} came in last and does it.`, custom:`${L} came in last and owes: ${d.custom}.`}[d.stake] || `${L} came in last.`;
+}
+function ffaOutcomeHTML(d) {
+ const o = {winner_picks:['Winner','makes the call'], loser_picks:['Last place','has to decide'], loser_does:['Last place','does it'], custom:['Last place','owes: ' + d.custom]}[d.stake];
+ return `<div class="cf-out"><div class="o2"><span>${o[0]}</span><b>${esc(o[1])}</b></div></div>`;
+}
+function ffaRanking(d) {
+ const r = d.rounds[0];
+ return [...d.players].sort((a, b) => (r.picks[a] - r.picks[b]) || (r.order.indexOf(a) - r.order.indexOf(b)));
+}
+function resolveFFA(d) {
+ const r = d.rounds[0]; if (!d.players.every(p => has(r, p))) return;
+ const rk = ffaRanking(d), wp = rk[0], lp = rk[rk.length - 1];
+ d.result = {wp, lp, ranking: rk, judge: 'right', stamp: 'VERDICT', quote: `Last place: ${nm(lp)}. Court is adjourned.`, terms: ffaTerms(d, wp, lp), ref: `Re: “${d.q}” · Case #${d.no} · ${d.players.length} players`};
+ d.phase = 'verdict';
+}
+function ffaDocHTML(d) {
+ const h = houses.find(x => x.id === d.house) || {members: d.players};
+ const n = Object.keys(d.sig || {}).length, all = d.players.length;
+ const stamp = n >= all ? '<div class="cf-stamp ok">APPROVED</div>' : n >= 1 ? '<div class="cf-stamp">FILED</div>' : '';
+ const chips = d.players.map(p => `<span style="background:${avColor(h, p)}">${esc(nm(p))}</span>`).join('');
+ const sigs = d.players.map(p => `<div><div class="cf-sig">${d.sig?.[p] ? `<img alt="${esc(nm(p))}'s signature" src="${d.sig[p]}">` : ''}</div><span>${esc(nm(p))}</span></div>`).join('');
+ const how = d.game === 'qd' ? 'one shot each, fastest wins' : 'one shot each, closest to center wins';
+ return `<div class="cf-tab">GROUP CASE</div><div class="cf-sheet">${CLIP}${stamp}
+  <div class="cf-no">CASE #${esc(d.no)} · ${esc(h.name || 'Household')}</div><div class="ffa-list">${chips}</div>
+  <dl class="cf-f"><dt>The dispute</dt><dd>${esc(d.q)}</dd><dt>The trial</dt><dd>${gameName(d.game)} · ${how}</dd></dl>
+  ${ffaOutcomeHTML(d)}
+  <div class="cf-foot"><div class="cf-fine">Everyone plays once, on their own time. Ties go to whoever played first. Group rulings are final: no appeals.</div><div class="cf-sticky">${JD.svg('right')}<div><b>Presiding</b>Judge I.M. Wright<i>"Order in the house!"</i></div></div></div>
+  <div class="cf-sigs" style="grid-template-columns:repeat(2,minmax(0,1fr))">${sigs}</div></div>`;
+}
+function openGroupCase(r) {
+ const d = r.data; pending = null;
+ if (d.phase === 'match' && !d.sig[me.id]) { renderContract(d, 'ffaReview'); return go('contract'); }
+ if (d.phase === 'match') { go('match'); return renderMatch(); }
+ const fresh = Date.now() - new Date(r.updated_at || 0).getTime() < 30 * 60 * 1000;
+ if (d.phase === 'verdict' && fresh && !LS.get('ss_seen_' + r.id + '_ffa', false)) { go('match'); return renderMatch(); }
+ if (d.phase === 'verdict') { renderVerdict(d); return go('verdict'); }
+ if (d.phase === 'rejected') { $('rejMsg').textContent = d.rejectedBy === me.id ? 'You tore it up' : `${nm(d.rejectedBy)} tore it up`; return go('rejected'); }
+}
+async function ffaSign() {
+ if (!pad.has()) return hint();
+ const sig = pad.data();
+ const row = await mutate(cur, d => { if (d.phase !== 'match' || d.sig[me.id]) return false; d.sig[me.id] = sig; });
+ if (!row) return openSquabble(cur);
+ SFX.stamp(); $('paperBody').innerHTML = ffaDocHTML(row.data); await wait(600); openSquabble(cur);
+}
+async function ffaReject() {
+ const row = await mutate(cur, d => { if (d.phase !== 'match') return false; d.phase = 'rejected'; d.rejectedBy = me.id; });
+ if (row) openSquabble(cur);
+}
+async function renderGroupMatch(row) {
+ const d = row.data, g = d.game, r = d.rounds[0];
+ $('scene').className = 'scene court';
+ $('nYou').textContent = nm(me.id); $('nThem').textContent = `${d.players.length - 1} others`;
+ $('pYou').innerHTML = ''; $('pThem').innerHTML = '';
+ $('topic').textContent = d.q;
+ const key = 'ss_seen_' + row.id + '_ffa';
+ if (d.phase === 'verdict' && !LS.get(key, false)) {
+  animating = true; lockPicks(true);
+  await playGroupReveal(d); LS.set(key, true);
+  await judgeBang(); animating = false;
+  return openSquabble(cur);
+ }
+ if (d.phase !== 'match') return openSquabble(cur);
+ resetHands(g);
+ $('pickRowWrap').hidden = true; $('qdPanel').hidden = g !== 'qd'; $('barPanel').hidden = g !== 'bar';
+ stopMinigames();
+ if (has(r, me.id)) {
+  const left = d.players.filter(p => !has(r, p));
+  $('pickMsg').textContent = `You scored ${fmtMove(g, r.picks[me.id])}. Waiting on ${left.map(nm).join(', ')}. Scores stay secret until everyone plays.`;
+  setPanel(g, 'done', fmtMove(g, r.picks[me.id]));
+ } else {
+  $('pickMsg').textContent = (g === 'qd' ? 'Group Quick Draw: one shot. Tap to start, wait for DRAW!, then tap fast. Early tap = foul.' : 'Group Stop the Bar: one shot. Stop the slider as close to the center as you can.') + ' Last place gets squashed.';
+  setPanel(g, 'idle');
+ }
+}
+async function playGroupReveal(d) {
+ const g = d.game, rk = d.result.ranking, r = d.rounds[0];
+ resetHands(g);
+ say('The results are in…'); SFX.tick(); await wait(900);
+ const lines = [];
+ for (let i = rk.length - 1; i >= 0; i--) {
+  lines.unshift(`${i + 1}. ${esc(nm(rk[i]))} <small style="font-size:.7em">${fmtMove(g, r.picks[rk[i]])}</small>`);
+  $('call').innerHTML = `<span class="ranks">${lines.join('<br>')}</span>`; SFX.tick(); await wait(650);
+ }
+ await wait(900); $('call').innerHTML = '';
+ $('nYou').textContent = nm(d.result.lp) + ' (last)'; $('nThem').textContent = nm(d.result.wp) + ' (1st)';
+ await gavelSwing('left', $('hYou')); $('hThem').classList.add('win');
+ $('pickMsg').textContent = `${nm(d.result.lp)} came in last. ${nm(d.result.wp)} wins!`;
+ await wait(800);
+}
+function renderGroupVerdict(d) {
+ const r = d.result, rk = r.ranking, rd = d.rounds[0];
+ $('vJudge').innerHTML = JD.svg('right'); $('vQuote').textContent = `I.M. Wright: “${r.quote}”`;
+ $('vWin').textContent = nm(r.wp); $('vTerms').textContent = r.terms; $('vRef').textContent = r.ref;
+ const st = $('stamp'); st.textContent = 'VERDICT'; st.style.animation = 'none'; void st.offsetWidth; st.style.animation = '';
+ $('vBrag').innerHTML = `<ol class="rank">${rk.map((p, i) => `<li class="${i === 0 ? 'first' : i === rk.length - 1 ? 'last' : ''}"><span>${i + 1}. ${esc(nm(p))}${p === me.id ? ' (you)' : ''}</span><span>${fmtMove(d.game, rd.picks[p])}</span></li>`).join('')}</ol>`;
+ $('appealBtn').style.display = 'none'; const fn = $('finalNote'); fn.style.display = 'block'; fn.textContent = 'Group rulings are final.';
+ const bb = $('bragBtn'); bb.style.display = r.wp === me.id ? '' : 'none';
+ const text = `⚖️ Case #${d.no}: I came in 1st out of ${rk.length} on "${d.q}" (${fmtMove(d.game, rd.picks[me.id])}). ${nm(r.lp)} came last! Squabble Squasher: ${location.origin + location.pathname}`;
+ bb.onclick = async () => { try { await navigator.clipboard.writeText(text); toast('Brag copied. Paste it anywhere!'); } catch { toast('Could not copy on this phone.'); } };
+ const seenKey = 'ss_v_' + cur + '_ffa';
+ const box = $('verdictBox'); box.classList.add('court'); box.querySelectorAll('.conf').forEach(x => x.remove());
+ if (!LS.get(seenKey, false)) { LS.set(seenKey, true); SFX.knock(.35); SFX.knock(.6); SFX.stamp(.4); if (r.wp === me.id) SFX.win(); }
+}
+
 /* ---------- Android back button: go to the previous screen, confirm before closing ---------- */
-const BACK = {draft:'draftBack', appeal:'apBack', contract:'cBack', home:'homeBack', match:'mBack', verdict:'vHome', rejected:'rejHome', denied:'denBack', binding:'toMatch'};
+const BACK = {house:'houseBack', draft:'draftBack', appeal:'apBack', contract:'cBack', home:'homeBack', match:'mBack', verdict:'vHome', rejected:'rejHome', denied:'denBack', binding:'toMatch'};
 let exitOpen = false;
 const arm = () => { try { history.pushState({trap: 1}, ''); } catch {} };
 function showExit() { exitOpen = true; $('exitModal').hidden = false; }
