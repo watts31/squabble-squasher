@@ -212,3 +212,5 @@ button img,button svg,.item svg{pointer-events:none}
 .vj .jimg{width:100%}
 .hero .jimg{width:104px;flex:none;margin:-6px 0 -12px}
 .wait .jimg{width:120px;margin:0 auto 6px}
+
+[hidden]{display:none!important}
