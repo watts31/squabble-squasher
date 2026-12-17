@@ -73,7 +73,7 @@
   <div class="hero" id="hero"></div>
   <button class="btn red big" id="startBtn">Start a squabble</button>
   <div class="card" id="pickRival" style="display:none"></div>
-  <button class="btn ghost" id="practiceBtn" style="width:100%;margin-top:4px">Practice vs Bailiff Bob</button>
+  <button class="btn ghost" id="practiceBtn" hidden>Practice</button>
   <div id="needsYou"></div>
   <div class="sec">Your rivalries</div>
   <div id="rivalList"></div>
@@ -100,8 +100,10 @@
 <section data-s="home">
  <div class="wrap">
   <div class="top"><button class="back" id="homeBack" aria-label="All rivalries">‹</button><h2 id="duo">Rivalry</h2></div>
+  <div id="scoreboard"></div>
   <button class="btn red big" id="newSq">Start a squabble</button>
   <div id="lists"></div>
+  <div id="stats"></div>
   <div class="foot">
    <div id="myAppeals"></div>
   </div>
@@ -211,9 +213,11 @@
    <div class="winner" id="vWin"></div>
    <div class="terms" id="vTerms"></div>
    <div class="ref" id="vRef"></div>
+   <div class="brag" id="vBrag"></div>
    <div class="vacts">
     <button class="btn red" id="appealBtn">File an appeal</button>
     <div class="ref" id="finalNote" style="display:none"></div>
+    <button class="btn teal" id="bragBtn">Brag about it</button>
     <button class="btn ghost" id="vHome">Back to squabbles</button>
    </div>
   </div>

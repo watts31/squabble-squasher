@@ -375,7 +375,7 @@ document.addEventListener('visibilitychange', async () => {
 function renderRivals() {
  $('pickRival').style.display = 'none';
  $('hello').textContent = `Hi, ${me.name}!`;
- const live = rivals.filter(r => r.player_b && !r.practice), open = rivals.filter(r => !r.player_b);
+ const live = rivals.filter(r => r.player_b && !r.practice).concat(rivals.filter(r => r.practice)), open = rivals.filter(r => !r.player_b);
  const hotRows = rows.filter(x => rivals.some(r => r.id === x.rivalry) && statusOf(x.data, x.rivalry).hot);
  const n = hotRows.length;
  const jk = 'right';
@@ -389,14 +389,12 @@ function renderRivals() {
  const card = r => {
   const list = rows.filter(x => x.rivalry === r.id), sts = list.map(x => statusOf(x.data, r.id));
   const hot = sts.filter(s => s.hot).length, wins = list.filter(x => x.data.phase === 'verdict' && x.data.result.wp === me.id).length, losses = list.filter(x => x.data.phase === 'verdict' && x.data.result.wp !== me.id).length;
-  return `<button class="item${hot ? ' hot' : ''}" data-r="${r.id}"><i class="sw court"></i><div><b>vs ${esc(nm(otherOf(r)))}</b><span>${hot ? `${hot} need${hot === 1 ? 's' : ''} you · ` : ''}Record ${wins}–${losses}</span></div></button>`;
+  const s2 = rivalStats(r.id), fire = s2 && s2.streak >= 2 ? ` · 🔥${s2.streakWho === me.id ? 'You' : esc(nm(s2.streakWho))} ×${s2.streak}` : '';
+  return `<button class="item${hot ? ' hot' : ''}" data-r="${r.id}"><i class="sw court"></i><div><b>vs ${esc(nm(otherOf(r)))}${r.practice ? ' <small style="opacity:.7">(bot)</small>' : ''}</b><span>${hot ? `${hot} need${hot === 1 ? 's' : ''} you · ` : ''}Record ${wins}–${losses}${fire}</span></div></button>`;
  };
  const pend = r => `<div class="item" style="cursor:default"><i class="sw ring"></i><div style="flex:1"><b>Invite waiting</b><span>Code ${esc(r.invite_code)} · not accepted yet</span><div style="display:flex;gap:6px;margin-top:6px"><button class="link" data-copy="${esc(r.invite_code)}" style="padding:0">Copy link</button><button class="link" data-cancel="${r.id}" style="padding:0">Cancel</button></div></div></div>`;
- const pr = rivals.find(r => r.practice), prRows = rows.filter(x => x.rivalry === PRACTICE);
- $('practiceBtn').textContent = prRows.length ? `Practice vs ${BOT_NAME} (${prRows.length})` : `Practice vs ${BOT_NAME}`;
- $('rivalList').innerHTML = (live.length ? live.map(card).join('') : '<p class="empty" style="margin-bottom:12px">No rivals yet. Invite your partner, a friend or a roommate.</p>')
-  + open.map(pend).join('');
- $('inviteBtn').textContent = live.length ? 'Invite someone else' : 'Invite someone';
+ $('rivalList').innerHTML = live.map(card).join('') + open.map(pend).join('');
+ $('inviteBtn').textContent = live.length > 1 ? 'Invite someone else' : 'Invite a real rival';
  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
  $('installTip').textContent = standalone ? '' : 'Tip: browser menu → "Install app" to put it on your home screen.';
 }
@@ -406,9 +404,8 @@ function startWith(rid) { curRiv = rid; cur = null;
  pending = {kind:'new', from:'main', terms:{q:'', cat:'court', stake:'loser_picks', custom:'', game:'rps', type:'idk'}, catPicked:false, typePicked:false};
  renderDraft(); go('draft'); }
 $('startBtn').onclick = () => {
- const live = rivals.filter(r => r.player_b && !r.practice);
- if (live.length === 1) return startWith(live[0].id);
- const opts = [...live, rivals.find(r => r.practice)];
+ const opts = rivals.filter(r => r.player_b && !r.practice).concat(rivals.filter(r => r.practice)), live = opts.filter(r => !r.practice);
+ if (opts.length === 1) return startWith(opts[0].id);
  const box = $('pickRival');
  box.innerHTML = `<p class="pickh">Squabble with who?</p>` + opts.map(r => `<button class="item" data-start="${r.id}"><i class="sw ${r.practice ? 'ring' : 'court'}"></i><div><b>${r.practice ? 'Practice vs ' + esc(BOT_NAME) : 'vs ' + esc(nm(otherOf(r)))}</b><span>${r.practice ? 'Just for fun, stays on this phone' : 'Real rivalry'}</span></div></button>`).join('')
   + (live.length ? '' : '<p class="note" style="text-align:left">Invite someone below to start a real rivalry.</p>');
@@ -456,6 +453,9 @@ function renderHome() {
  const p = partner();
  $('duo').textContent = `${nm(me.id)} vs ${nm(p)}`;
  $('newSq').disabled = !p;
+ const st = rivalStats(curRiv);
+ $('scoreboard').innerHTML = st ? scoreboardHTML(st) : '';
+ $('stats').innerHTML = st ? statsHTML(st) : '';
  const groups = {hot: [], wait: [], done: []};
  for (const x of here()) { const s = statusOf(x.data); (s.done ? groups.done : s.hot ? groups.hot : groups.wait).push([x, s]); }
  const item = ([x, s]) => `<button class="item${s.hot ? ' hot' : ''}" data-id="${x.id}"><i class="sw court"></i><div><b>${esc(x.data.q)}</b><span>${esc(s.t)}</span></div></button>`;
@@ -463,7 +463,7 @@ function renderHome() {
  $('lists').innerHTML = (groups.hot.length ? sec('Needs you', groups.hot, '') : '')
   + sec('In progress', groups.wait, here().length ? `Nothing waiting on ${esc(nm(p))}.` : 'No squabbles yet. Start one!')
   + (groups.done.length ? sec('Settled', groups.done.slice(0, 20), '') : '');
- $('myAppeals').textContent = r.practice ? `Practice mode: ${BOT_NAME} plays random moves. Practice games stay on this phone and don't count toward real records.` : `Your appeals left this month: ${appealsLeft(me.id)} of ${APPEALS_PER_MONTH}`;
+ $('myAppeals').textContent = r.practice ? `${BOT_NAME} is a bot rival: he plays random moves, and his cases stay on this phone. Appeals left: ${appealsLeft(me.id)} of ${APPEALS_PER_MONTH}` : `Your appeals left this month: ${appealsLeft(me.id)} of ${APPEALS_PER_MONTH}`;
 }
 $('lists').onclick = e => { const b = e.target.closest('.item'); if (b) openSquabble(b.dataset.id); };
 $('newSq').onclick = () => {
@@ -542,6 +542,88 @@ function outcome(d, w, l) {
  return {winner_picks:`${W} makes the call`, loser_picks:`${L} has to decide`, loser_does:`${L} does it`,
   veto:`${L} offers 3 options, ${W} picks one`, custom:`${L} owes: ${esc(d.custom)}`}[d.stake];
 }
+/* ---------- stats & bragging rights ---------- */
+const THROW_NAME = {rock:'Rock', paper:'Paper', scissors:'Scissors'};
+function rivalStats(rid) {
+ const r = rivals.find(x => x.id === rid); if (!r) return null;
+ const op = otherOf(r), P = [me.id, op];
+ const mine = rows.filter(x => x.rivalry === rid);
+ const res = mine.filter(x => x.data.phase === 'verdict' && x.data.result)
+  .sort((a, b) => (a.updated_at || '').localeCompare(b.updated_at || ''))
+  .map(x => ({id: x.id, w: x.data.result.wp, d: x.data}));
+ const z = () => ({[me.id]: 0, [op]: 0});
+ const st = {op, total: res.length, wins: z(), best: z(), flawless: z(), comebacks: z(), apFiled: z(), apWon: z(), throws: {[me.id]: {rock:0,paper:0,scissors:0}, [op]: {rock:0,paper:0,scissors:0}}, res};
+ let run = 0, prev = null;
+ for (const x of res) {
+  st.wins[x.w] = (st.wins[x.w] || 0) + 1;
+  run = x.w === prev ? run + 1 : 1; prev = x.w; st.best[x.w] = Math.max(st.best[x.w] || 0, run);
+  const sc = score(x.d), l = x.d.players.find(p => p !== x.w);
+  if (sc[l] === 0) st.flawless[x.w]++;
+  const first = completed(x.d).find(rr => rr.picks[x.d.players[0]] !== rr.picks[x.d.players[1]]);
+  if (first) { const [a, b] = x.d.players; const fw = BEATS[first.picks[a]] === first.picks[b] ? a : b; if (fw !== x.w) st.comebacks[x.w]++; }
+  if (x.d.appeal && x.d.appeal.by) { st.apFiled[x.d.appeal.by]++; if (x.d.result.stamp === 'OVERTURNED') st.apWon[x.d.appeal.by]++; }
+ }
+ for (const x of mine) for (const rr of completed(x.data)) for (const p of P) if (rr.picks[p]) st.throws[p][rr.picks[p]]++;
+ st.streak = 0; st.streakWho = null;
+ for (let i = res.length - 1; i >= 0; i--) { if (st.streakWho === null) st.streakWho = res[i].w; if (res[i].w === st.streakWho) st.streak++; else break; }
+ return st;
+}
+function favThrow(t) { const n = t.rock + t.paper + t.scissors; if (!n) return null; const k = Object.keys(t).sort((a, b) => t[b] - t[a])[0]; return {k, pct: Math.round(t[k] * 100 / n), n}; }
+function titlesFor(st) {
+ const me_ = me.id, op = st.op, out = [];
+ if (!st.total) return out;
+ if (st.wins[me_] > st.wins[op]) out.push('Reigning Champ'); else if (st.wins[me_] < st.wins[op]) out.push('Underdog');
+ if (st.streakWho === me_ && st.streak >= 3) out.push('On Fire');
+ if (st.flawless[me_] >= 2) out.push('Flawless');
+ if (st.comebacks[me_] >= 1) out.push('Comeback Kid');
+ if (st.apWon[me_] >= 1) out.push('Appeal Ace');
+ if (st.best[me_] >= 5) out.push('Unstoppable');
+ const f = favThrow(st.throws[me_]);
+ if (f && f.n >= 6 && f.pct >= 50) out.push({rock:'Rock Solid', paper:'Paper Pusher', scissors:'Cutting Edge'}[f.k]);
+ return out;
+}
+function streakLine(st) {
+ if (!st.total) return 'No verdicts yet. First win sets the tone.';
+ if (st.streak >= 2) return `🔥 ${st.streakWho === me.id ? 'You are' : esc(nm(st.streakWho)) + ' is'} on a ${st.streak}-win streak`;
+ const a = st.wins[me.id], b = st.wins[st.op];
+ return a === b ? 'Series is tied. Next case breaks it.' : a > b ? `You lead the series by ${a - b}` : `${esc(nm(st.op))} leads the series by ${b - a}`;
+}
+function scoreboardHTML(st) {
+ const a = st.wins[me.id], b = st.wins[st.op];
+ const dots = st.res.slice(-10).map(x => `<i class="${x.w === me.id ? 'w' : 'l'}">${x.w === me.id ? 'W' : 'L'}</i>`).join('');
+ const t = titlesFor(st);
+ return `<div class="sb"><div class="sbrow"><div class="sbp me${a > b ? ' lead' : ''}"><span>${esc(nm(me.id))}</span><b>${a}</b></div><div class="sbdash">–</div><div class="sbp op${b > a ? ' lead' : ''}"><span>${esc(nm(st.op))}</span><b>${b}</b></div></div>
+  <div class="sbline">${streakLine(st)}</div>${dots ? `<div class="dots">${dots}<small>Last ${Math.min(10, st.res.length)} cases, oldest to newest</small></div>` : ''}
+  ${t.length ? `<div class="titles">${t.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}</div>`;
+}
+function statsHTML(st) {
+ if (!st.total) return '';
+ const P = [me.id, st.op], pct = p => st.total ? Math.round(st.wins[p] * 100 / st.total) + '%' : '–';
+ const fav = p => { const f = favThrow(st.throws[p]); return f ? `${HANDS[f.k]} ${f.pct}%` : '–'; };
+ const row = (label, f, hi = true) => { const v = P.map(f), n = P.map(p => typeof f(p) === 'number' ? f(p) : null);
+  const best = hi && n[0] !== null && n[0] !== n[1] ? (n[0] > n[1] ? 0 : 1) : -1;
+  return `<tr><td>${label}</td>${v.map((x, i) => `<td${i === best ? ' class="best"' : ''}>${x}</td>`).join('')}</tr>`; };
+ return `<div class="sec">Head to head</div><table class="h2h"><thead><tr><th>${st.total} case${st.total === 1 ? '' : 's'} settled</th><th>${esc(nm(me.id))}</th><th>${esc(nm(st.op))}</th></tr></thead><tbody>
+  ${row('Wins', p => st.wins[p])}${row('Win rate', pct, false)}${row('Best streak', p => st.best[p])}${row('Flawless (2–0)', p => st.flawless[p])}
+  ${row('Comebacks', p => st.comebacks[p])}${row('Appeals won', p => `${st.apWon[p]} of ${st.apFiled[p]}`, false)}${row('Favorite throw', fav, false)}</tbody></table>`;
+}
+function bragFor(d, rid) {
+ const st = rivalStats(rid); if (!st) return {html: '', text: ''};
+ const w = d.result.wp, l = d.players.find(p => p !== w), W = nm(w), L = nm(l);
+ const idx = st.res.findIndex(x => x.d.no === d.no && x.w === w), before = st.res.slice(0, idx >= 0 ? idx : st.res.length);
+ let prevRun = 0; for (let i = before.length - 1; i >= 0 && before[i].w === l; i--) prevRun++;
+ let head;
+ if (prevRun >= 2) head = `${esc(W)} snapped ${esc(L)}'s ${prevRun}-win streak!`;
+ else if (st.streakWho === w && st.streak >= 2) head = `${esc(W)} ${st.streak >= 5 ? 'is UNSTOPPABLE' : 'is on fire'}: ${st.streak} in a row!`;
+ else if (score(d)[l] === 0) head = `Flawless victory for ${esc(W)}!`;
+ else head = `Point to ${esc(W)}.`;
+ const a = st.wins[me.id], b = st.wins[st.op];
+ const series = a === b ? `Series tied ${a}–${b}` : `Series: ${esc(nm(a > b ? me.id : st.op))} leads ${Math.max(a, b)}–${Math.min(a, b)}`;
+ const sc = score(d);
+ const text = `⚖️ Case #${d.no}: I beat ${nm(l)} ${sc[w]}–${sc[l]} on "${d.q}"! ${a > b ? `I lead our series ${a}–${b}.` : a === b ? `Series tied ${a}–${b}.` : `Still chasing: ${b}–${a}.`} Squabble Squasher: ${location.origin + location.pathname}`;
+ return {html: `${head}<small>${series}</small>`, text};
+}
+
 function docHTML(d) {
  const a = d.author, b = d.players.find(x => x !== a);
  const n = Object.keys(d.sig || {}).length;
@@ -718,6 +800,9 @@ function renderVerdict(d) {
  $('vWin').textContent = nm(r.wp); $('vTerms').textContent = r.terms; $('vRef').textContent = r.ref;
  const st = $('stamp'); st.textContent = r.stamp; st.style.animation = 'none'; void st.offsetWidth; st.style.animation = '';
  const vj = $('vJudge').querySelector('.jimg'); if (vj) vj.classList.add('knock');
+ const bg = bragFor(d, curRiv); $('vBrag').innerHTML = bg.html;
+ const bb = $('bragBtn'); bb.style.display = r.wp === me.id ? '' : 'none';
+ bb.onclick = async () => { try { await navigator.clipboard.writeText(bg.text); toast('Brag copied. Paste it anywhere!'); } catch { toast('Could not copy on this phone.'); } };
  const lp = other(r.wp), ab = $('appealBtn'), fn = $('finalNote');
  const canAppeal = !d.appealed && lp === me.id;
  ab.style.display = canAppeal ? '' : 'none';
