@@ -1372,7 +1372,7 @@ function renderHouse() {
  $('ffaBtn').textContent = h.members.length < 3 && !h.practice ? 'Everybody plays (needs 3+ members)' : 'Everybody plays';
 }
 $('houseLists').onclick = e => { const v = e.target.closest('[data-view]'); if (v) return viewCaseFile(v.dataset.view); const b = e.target.closest('[data-id]'); if (b) openSquabble(b.dataset.id); };
-$('houseCopy').onclick = async () => { const h = house(); try { await navigator.clipboard.writeText(`Join ${h.name} on Squabble Squasher and let's settle things: ${houseLink(h.invite_code)}`); toast('Household invite copied!'); } catch { toast('Copy failed. Long-press the link to copy it.'); } };
+$('houseCopy').onclick = async () => { const h = house(); try { await navigator.clipboard.writeText(`Join ${h.name} on Squabble Squasher and let's settle things: ${houseLink(h.invite_code)}`); toast('Court invite copied!'); } catch { toast('Copy failed. Long-press the link to copy it.'); } };
 $('memberList').onclick = async e => {
  const b = e.target.closest('[data-ch]'); if (!b) return; const p = b.dataset.ch;
  if (BOTS.includes(p)) { if (p === BOT) return openRivalry(PRACTICE); return toast(`${nm(p)} only plays group cases. Try Bailiff Bob for 1-on-1.`); }
