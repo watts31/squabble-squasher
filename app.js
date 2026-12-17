@@ -15,15 +15,24 @@ const STAKES = [
  ['loser_does','Loser does it','The loser handles the task.'],
  ['veto','Winner gets a veto','Loser offers 3 options, winner chooses or vetoes.'],
  ['custom','Custom terms','Write your own stakes.']];
-const GAMES = [['rps','Rock Paper Scissors','Best of 3, dramatic reveal',1],['qd','Quick Draw','Wait for DRAW!, then tap. Fastest wins',1],['bar','Stop the Bar','Stop the slider closest to the center',1]];
-const GAME_ICON = {rps:'✊', qd:'👉', bar:'🎯'};
+const GAMES = [['rps','Rock Paper Scissors','Best of 3, dramatic reveal',1],['qd','Quick Draw','Wait for DRAW!, then tap. Fastest wins',1],['bar','Stop the Bar','Stop the slider closest to the center',1],
+ ['tap','Tap Frenzy','Most taps in 10 seconds',1],['mem','Memory Flash','Repeat the color pattern. Longest wins',1],['egg','Rotten Egg','Pick an egg. Most points wins, rotten scores 0',1],['card','High Card','Draw a card. Highest wins',1]];
+const HOW = {rps:'Make your pick.', qd:'Tap to start, wait for DRAW!, then tap as fast as you can. Tapping early is a foul.', bar:'Tap Start, then stop the slider as close to the center line as you can.',
+ tap:'Tap Start, then tap the button as many times as you can in 10 seconds.', mem:'Watch the pads light up, then repeat the pattern. It grows by one each time.', egg:'Pick one egg. Some are worth more points. One might be rotten!', card:'Draw one card. Highest card wins. Aces are high.'};
+const GAME_ICON = {rps:'✊', qd:'👉', bar:'🎯', tap:'👆', mem:'🧠', egg:'🥚', card:'🃏'};
+const HIGH_WINS = {tap:1, mem:1, egg:1, card:1};
+const CARD = v => (['','','2','3','4','5','6','7','8','9','10','J','Q','K','A'][v] || v) + (v % 2 ? '♥' : '♠');
+const PANEL = {rps:'pickRowWrap', qd:'qdPanel', bar:'barPanel', tap:'tapPanel', mem:'memPanel', egg:'eggPanel', card:'cardPanel'};
+function showPanel(g) { for (const k in PANEL) $(PANEL[k]).hidden = k !== g; }
 const has = (r, p) => r.picks[p] != null;
 const FOUL = 9999;
-function fmtMove(g, v) { if (g === 'qd') return v >= FOUL ? 'Foul!' : (v / 1000).toFixed(3) + 's'; if (g === 'bar') return v.toFixed(1) + ' off'; return v; }
+function fmtMove(g, v) { if (g === 'qd') return v >= FOUL ? 'Foul!' : (v / 1000).toFixed(3) + 's'; if (g === 'bar') return v.toFixed(1) + ' off';
+ if (g === 'tap') return v + ' taps'; if (g === 'mem') return v + ' long'; if (g === 'egg') return v === 0 ? 'Rotten!' : v + ' pts'; if (g === 'card') return CARD(v); return v; }
+const better = (g, a, b) => HIGH_WINS[g] ? a > b : a < b;
 function roundWinner(d, r) { const [a, b] = d.players, va = r.picks[a], vb = r.picks[b];
  if (va == null || vb == null || va === vb) return null;
  if ((d.game || 'rps') === 'rps') return BEATS[va] === vb ? a : b;
- return va < vb ? a : b; }
+ return better(d.game, va, vb) ? a : b; }
 const CLAUSE = {winner_picks:'The Winner shall have the sole and final say in this matter.',loser_picks:'The Loser shall make the decision. The Winner is hereby relieved of all deciding duties.',loser_does:'The Loser shall perform the task in question, promptly and without grumbling.',veto:'The Loser shall propose three (3) options. The Winner may choose one, or veto all, once.'};
 const HANDS = {rock:'✊',paper:'✋',scissors:'✌️'};
 const BEATS = {rock:'scissors',paper:'rock',scissors:'paper'};
@@ -94,6 +103,7 @@ const SFX = (() => {
   boing: () => { tone('sine', 300, 600, .12, .2); tone('sine', 600, 250, .2, .2, .12); },
   win: () => { [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, 0, .18, .18, i * .1)); },
   paper: () => hiss(.4, 3000, 6000, .12, .4, 0, 'highpass'),
+  note: f => tone('triangle', f, 0, .28, .25),
  };
  const api = {};
  for (const k in S) api[k] = (...a) => { if (on) try { S[k](...a); } catch {} };
@@ -159,6 +169,10 @@ function botTick(id) {
  }, 1300);
 }
 function botMove(g, n) {
+ if (g === 'tap') return 45 + Math.round(Math.random() * 30);
+ if (g === 'mem') return 3 + Math.floor(Math.random() * 6);
+ if (g === 'egg') return Math.random() < 1 / 6 ? 0 : 1 + Math.floor(Math.random() * 10);
+ if (g === 'card') return 2 + Math.floor(Math.random() * 13);
  if (g === 'qd') return Math.random() < .1 ? FOUL : 230 + Math.round(Math.random() * 220);
  if (g === 'bar') return +(Math.random() * (10 + n * 4)).toFixed(1);
  return ['rock','paper','scissors'][Math.floor(Math.random()*3)];
@@ -326,7 +340,7 @@ function refreshView(id) {
  if (['draft','appeal','sent','binding','denied'].includes(screen)) return;
  if (screen === 'contract' && (pending || ($('padBox').style.display !== 'none' && pad.has()))) return;
  if (animating) { needRender = true; return; }
- if (screen === 'match' && (qd.state === 'wait' || qd.state === 'go' || bar.state === 'moving')) return;   // don't interrupt a turn in progress
+ if (screen === 'match' && gameBusy()) return;   // don't interrupt a turn in progress
  openSquabble(cur);
 }
 
@@ -676,11 +690,13 @@ function rivalStats(rid) {
   if (first && first !== x.w) st.comebacks[x.w]++;
   if (x.d.appeal && x.d.appeal.by) { st.apFiled[x.d.appeal.by]++; if (x.d.result.stamp === 'OVERTURNED') st.apWon[x.d.appeal.by]++; }
  }
- st.fast = {[me.id]: null, [op]: null}; st.aim = {[me.id]: null, [op]: null};
+ st.fast = {[me.id]: null, [op]: null}; st.aim = {[me.id]: null, [op]: null}; st.taps = {[me.id]: null, [op]: null}; st.memo = {[me.id]: null, [op]: null};
  for (const x of mine) for (const rr of completed(x.data)) for (const p of P) { const v = rr.picks[p], g = x.data.game || 'rps';
   if (g === 'rps' && st.throws[p][v] != null) st.throws[p][v]++;
   if (g === 'qd' && v < FOUL) st.fast[p] = st.fast[p] == null ? v : Math.min(st.fast[p], v);
-  if (g === 'bar') st.aim[p] = st.aim[p] == null ? v : Math.min(st.aim[p], v); }
+  if (g === 'bar') st.aim[p] = st.aim[p] == null ? v : Math.min(st.aim[p], v);
+  if (g === 'tap') st.taps[p] = Math.max(st.taps[p] || 0, v);
+  if (g === 'mem') st.memo[p] = Math.max(st.memo[p] || 0, v); }
  st.streak = 0; st.streakWho = null;
  for (let i = res.length - 1; i >= 0; i--) { if (st.streakWho === null) st.streakWho = res[i].w; if (res[i].w === st.streakWho) st.streak++; else break; }
  return st;
@@ -722,7 +738,7 @@ function statsHTML(st) {
   return `<tr><td>${label}</td>${v.map((x, i) => `<td${i === best ? ' class="best"' : ''}>${x}</td>`).join('')}</tr>`; };
  return `<div class="sec">Head to head</div><table class="h2h"><thead><tr><th>${st.total} case${st.total === 1 ? '' : 's'} settled</th><th>${esc(nm(me.id))}</th><th>${esc(nm(st.op))}</th></tr></thead><tbody>
   ${row('Wins', p => st.wins[p])}${row('Win rate', pct, false)}${row('Best streak', p => st.best[p])}${row('Flawless (2–0)', p => st.flawless[p])}
-  ${row('Comebacks', p => st.comebacks[p])}${row('Appeals won', p => `${st.apWon[p]} of ${st.apFiled[p]}`, false)}${row('Favorite throw', fav, false)}${(st.fast[me.id] != null || st.fast[st.op] != null) ? row('Fastest draw', p => st.fast[p] == null ? '–' : fmtMove('qd', st.fast[p]), false) : ''}${(st.aim[me.id] != null || st.aim[st.op] != null) ? row('Closest bar stop', p => st.aim[p] == null ? '–' : fmtMove('bar', st.aim[p]), false) : ''}</tbody></table>`;
+  ${row('Comebacks', p => st.comebacks[p])}${row('Appeals won', p => `${st.apWon[p]} of ${st.apFiled[p]}`, false)}${row('Favorite throw', fav, false)}${(st.fast[me.id] != null || st.fast[st.op] != null) ? row('Fastest draw', p => st.fast[p] == null ? '–' : fmtMove('qd', st.fast[p]), false) : ''}${(st.aim[me.id] != null || st.aim[st.op] != null) ? row('Closest bar stop', p => st.aim[p] == null ? '–' : fmtMove('bar', st.aim[p]), false) : ''}${(st.taps[me.id] != null || st.taps[st.op] != null) ? row('Most taps', p => st.taps[p] ?? 0) : ''}${(st.memo[me.id] != null || st.memo[st.op] != null) ? row('Longest memory', p => st.memo[p] ?? 0) : ''}</tbody></table>`;
 }
 function bragFor(d, rid) {
  const st = rivalStats(rid); if (!st) return {html: '', text: ''};
@@ -986,6 +1002,7 @@ async function renderMatch() {
  if (animating) { needRender = true; return; }
  if (row.data.ffa) return renderGroupMatch(row);
  const d = row.data, o = other(me.id);
+ $('arena').hidden = false; $('lineup').hidden = true; $('gavelFx').style.left = '';
  $('scene').className = 'scene court';
  $('nYou').textContent = nm(me.id); $('nThem').textContent = nm(o);
  $('mJudge').innerHTML = JD.svg(judgeOf(d));
@@ -1004,10 +1021,10 @@ async function renderMatch() {
  if (d.phase !== 'match') return openSquabble(cur);
  const g = d.game || 'rps';
  resetHands(g);
- $('pickRowWrap').hidden = g !== 'rps'; $('qdPanel').hidden = g !== 'qd'; $('barPanel').hidden = g !== 'bar';
+ showPanel(g); $('arena').hidden = false; $('lineup').hidden = true;
  stopMinigames();
  const r = d.rounds[d.rounds.length - 1];
- const how = {rps:'Make your pick.', qd:'Tap to start, wait for DRAW!, then tap as fast as you can. Tapping early is a foul.', bar:'Tap Start, then stop the slider as close to the center line as you can.'}[g];
+ const how = HOW[g];
  if (has(r, me.id)) {
   const v = r.picks[me.id];
   if (g === 'rps') $('hYou').textContent = HANDS[v];
@@ -1050,7 +1067,7 @@ async function playScoreRound(r, d, g) {
  const [wH, lH, side] = iWin ? [hy, ht, 'right'] : [ht, hy, 'left'];
  await gavelSwing(side, lH);
  wH.classList.add('win');
- const verb = g === 'qd' ? 'faster' : 'closer';
+ const verb = {qd:'faster', bar:'closer', tap:'quicker on the taps', mem:'sharper', egg:'luckier', card:'luckier'}[g] || 'better';
  $('pickMsg').textContent = iWin ? `${fmtMove(g, mine)} beats ${fmtMove(g, theirs)}. You were ${verb}! Point to you.` : `${fmtMove(g, theirs)} beats ${fmtMove(g, mine)}. ${nm(o)} was ${verb}.`;
  await wait(700);
 }
@@ -1093,13 +1110,73 @@ document.querySelector('.pickRow').onclick = e => {
 
 /* ----- Quick Draw ----- */
 let qd = {state: 'idle', timer: null, t0: 0}, bar = {state: 'idle', raf: 0, pos: 0, t0: 0, period: 1400};
-function stopMinigames() { clearTimeout(qd.timer); cancelAnimationFrame(bar.raf); }
+let tap = {state: 'idle', n: 0, timer: null, end: 0}, mem = {state: 'idle', seq: [], i: 0, best: 0, timers: []}, egg = {state: 'idle'}, card = {state: 'idle'};
+function gameBusy() { return qd.state === 'wait' || qd.state === 'go' || bar.state === 'moving' || ['count','go'].includes(tap.state) || ['show','input'].includes(mem.state) || egg.state === 'reveal' || card.state === 'reveal'; }
+function stopMinigames() { clearTimeout(qd.timer); cancelAnimationFrame(bar.raf); clearInterval(tap.timer); mem.timers.forEach(clearTimeout); mem.timers = []; }
 function setPanel(g, state, text) {
  if (g === 'qd') { qd.state = state; const b = $('qdBtn'); b.className = 'qdBtn' + (state === 'done' ? ' done' : ''); b.disabled = state === 'done' || animating;
   b.textContent = state === 'done' ? `Your time: ${text}` : 'Tap to start'; }
  if (g === 'bar') { bar.state = state; const b = $('barBtn'); b.disabled = state === 'done' || animating; b.textContent = state === 'done' ? `Your shot: ${text}` : 'Start';
   if (state === 'idle') $('barMark').style.left = '0%'; }
+ if (g === 'tap') { tap.state = state; const b = $('tapBtn'); b.className = 'qdBtn tapBtn' + (state === 'done' ? ' done' : ''); b.disabled = state === 'done' || animating; b.textContent = state === 'done' ? `You: ${text}` : 'Start'; }
+ if (g === 'mem') { mem.state = state; const b = $('memBtn'); b.disabled = state === 'done' || animating; b.textContent = state === 'done' ? `You: ${text}` : 'Start'; $('pads').classList.add('off'); }
+ if (g === 'egg') { egg.state = state; const box = $('eggs');
+  box.innerHTML = Array.from({length: 6}, (_, i) => `<button data-i="${i}"${state === 'done' || animating ? ' disabled' : ''}>🥚</button>`).join('');
+  if (state === 'done') { const b = box.children[0]; b.classList.add('pick'); b.innerHTML = `🥚<b>${esc(text)}</b>`; } }
+ if (g === 'card') { card.state = state; const f = $('cardFace'); f.className = 'cardFace'; f.textContent = ''; $('cardBtn').disabled = state === 'done' || animating; $('cardLbl').textContent = state === 'done' ? `You drew ${text}` : 'Draw a card';
+  if (state === 'done') { f.className = 'cardFace up'; f.textContent = text; } }
 }
+
+/* ----- Tap Frenzy ----- */
+$('tapBtn').addEventListener('pointerdown', e => {
+ e.preventDefault(); const b = $('tapBtn'); if (b.disabled || animating) return;
+ if (tap.state === 'idle') {
+  tap.state = 'count'; let c = 3; b.textContent = c; SFX.tick();
+  tap.timer = setInterval(() => { c--; if (c > 0) { b.textContent = c; SFX.tick(); return; }
+   clearInterval(tap.timer); tap.state = 'go'; tap.n = 0; tap.end = performance.now() + 10000; b.className = 'qdBtn tapBtn go'; b.textContent = 'TAP! 0'; SFX.knock();
+   tap.timer = setInterval(() => { const left = Math.max(0, tap.end - performance.now());
+    if (left <= 0) { clearInterval(tap.timer); tap.state = 'done'; b.className = 'qdBtn tapBtn done'; b.disabled = true; b.textContent = `Time! ${tap.n} taps`; SFX.bonk(); submitMove(tap.n); }
+    else b.textContent = `TAP! ${tap.n}  ·  ${Math.ceil(left / 1000)}s`; }, 100);
+  }, 700);
+ } else if (tap.state === 'go') { tap.n++; b.textContent = `TAP! ${tap.n}  ·  ${Math.ceil(Math.max(0, tap.end - performance.now()) / 1000)}s`; }
+});
+
+/* ----- Memory Flash ----- */
+const MEM_NOTES = [330, 392, 494, 587];
+function memFlash(i, ms = 380) { const pd = $('pads').children[i]; pd.classList.add('lit'); SFX.note(MEM_NOTES[i]); mem.timers.push(setTimeout(() => pd.classList.remove('lit'), ms)); }
+function memPlay() {
+ mem.state = 'show'; $('pads').classList.add('off'); mem.seq.push(Math.floor(Math.random() * 4)); mem.i = 0;
+ $('memBtn').textContent = `Watch… (${mem.seq.length})`;
+ const gap = Math.max(380, 620 - mem.seq.length * 25);
+ mem.seq.forEach((p, k) => mem.timers.push(setTimeout(() => memFlash(p, gap * .65), 500 + k * gap)));
+ mem.timers.push(setTimeout(() => { mem.state = 'input'; $('pads').classList.remove('off'); $('memBtn').textContent = `Your turn (${mem.seq.length})`; }, 500 + mem.seq.length * gap));
+}
+$('memBtn').onclick = () => { if ($('memBtn').disabled || animating || mem.state !== 'idle') return; mem.seq = []; mem.best = 0; $('memBtn').disabled = true; memPlay(); };
+$('pads').addEventListener('pointerdown', e => {
+ const b = e.target.closest('button'); if (!b || mem.state !== 'input') return; e.preventDefault();
+ const i = +b.dataset.i; memFlash(i, 200);
+ if (i !== mem.seq[mem.i]) { mem.state = 'done'; $('pads').classList.add('off'); SFX.boing(); $('memBtn').textContent = `Missed! Best: ${mem.best} long`; submitMove(mem.best); return; }
+ mem.i++;
+ if (mem.i === mem.seq.length) { mem.best = mem.seq.length; $('pads').classList.add('off'); SFX.tick(); mem.timers.push(setTimeout(memPlay, 600)); }
+});
+
+/* ----- Rotten Egg ----- */
+$('eggs').addEventListener('pointerdown', e => {
+ const b = e.target.closest('button'); if (!b || b.disabled || animating || egg.state !== 'idle') return; e.preventDefault();
+ egg.state = 'reveal';
+ const v = Math.random() < 1 / 6 ? 0 : 1 + Math.floor(Math.random() * 10);
+ [...$('eggs').children].forEach(x => x.disabled = true);
+ b.classList.add('pick'); SFX.squish();
+ setTimeout(() => { b.innerHTML = `🥚<b>${v === 0 ? '🤢 0' : v}</b>`; if (v === 0) b.classList.add('rot'); v === 0 ? SFX.boing() : SFX.win(); egg.state = 'done'; submitMove(v); }, 500);
+});
+
+/* ----- High Card ----- */
+$('cardBtn').addEventListener('pointerdown', e => {
+ e.preventDefault(); if ($('cardBtn').disabled || animating || card.state !== 'idle') return;
+ card.state = 'reveal'; $('cardBtn').disabled = true; SFX.paper();
+ const v = 2 + Math.floor(Math.random() * 13);
+ setTimeout(() => { const f = $('cardFace'); f.className = 'cardFace up' + (v % 2 ? ' red' : ''); f.textContent = CARD(v); $('cardLbl').textContent = `You drew ${CARD(v)}`; SFX.knock(); card.state = 'done'; submitMove(v); }, 450);
+});
 $('qdBtn').addEventListener('pointerdown', e => {
  e.preventDefault(); const b = $('qdBtn'); if (b.disabled || animating) return;
  if (qd.state === 'idle') {
@@ -1228,7 +1305,8 @@ function ffaOutcomeHTML(d) {
 }
 function ffaRanking(d) {
  const r = d.rounds[0];
- return [...d.players].sort((a, b) => (r.picks[a] - r.picks[b]) || (r.order.indexOf(a) - r.order.indexOf(b)));
+ const dir = HIGH_WINS[d.game] ? -1 : 1;
+ return [...d.players].sort((a, b) => dir * (r.picks[a] - r.picks[b]) || (r.order.indexOf(a) - r.order.indexOf(b)));
 }
 function resolveFFA(d) {
  const r = d.rounds[0]; if (!d.players.every(p => has(r, p))) return;
@@ -1242,7 +1320,7 @@ function ffaDocHTML(d) {
  const stamp = n >= all ? '<div class="cf-stamp ok">APPROVED</div>' : n >= 1 ? '<div class="cf-stamp">FILED</div>' : '';
  const chips = d.players.map(p => `<span style="background:${avColor(h, p)}">${esc(nm(p))}</span>`).join('');
  const sigs = d.players.map(p => `<div><div class="cf-sig">${d.sig?.[p] ? `<img alt="${esc(nm(p))}'s signature" src="${d.sig[p]}">` : ''}</div><span>${esc(nm(p))}</span></div>`).join('');
- const how = d.game === 'qd' ? 'one shot each, fastest wins' : 'one shot each, closest to center wins';
+ const how = {qd:'one shot each, fastest wins', bar:'one shot each, closest to center wins', tap:'one go each, most taps wins', mem:'one go each, longest pattern wins', egg:'one egg each, most points wins', card:'one card each, highest wins'}[d.game];
  return `<div class="cf-tab">GROUP CASE</div><div class="cf-sheet">${CLIP}${stamp}
   <div class="cf-no">CASE #${esc(d.no)} · ${esc(h.name || 'Household')}</div><div class="ffa-list">${chips}</div>
   <dl class="cf-f"><dt>The dispute</dt><dd>${esc(d.q)}</dd><dt>The trial</dt><dd>${gameName(d.game)} · ${how}</dd></dl>
@@ -1285,31 +1363,53 @@ async function renderGroupMatch(row) {
  }
  if (d.phase !== 'match') return openSquabble(cur);
  resetHands(g);
- $('pickRowWrap').hidden = true; $('qdPanel').hidden = g !== 'qd'; $('barPanel').hidden = g !== 'bar';
+ showPanel(g); $('arena').hidden = true; $('lineup').hidden = false; drawLineup(d, false);
  stopMinigames();
  if (has(r, me.id)) {
   const left = d.players.filter(p => !has(r, p));
   $('pickMsg').textContent = `You scored ${fmtMove(g, r.picks[me.id])}. Waiting on ${left.map(nm).join(', ')}. Scores stay secret until everyone plays.`;
   setPanel(g, 'done', fmtMove(g, r.picks[me.id]));
  } else {
-  $('pickMsg').textContent = (g === 'qd' ? 'Group Quick Draw: one shot. Tap to start, wait for DRAW!, then tap fast. Early tap = foul.' : 'Group Stop the Bar: one shot. Stop the slider as close to the center as you can.') + ' Last place gets squashed.';
+  $('pickMsg').textContent = `${gameName(g)}, one shot: ${HOW[g]} Last place gets squashed.`;
   setPanel(g, 'idle');
  }
 }
+function drawLineup(d, revealing) {
+ const h = houses.find(x => x.id === d.house) || {members: d.players}, r = d.rounds[0];
+ $('lineup').innerHTML = d.players.map(p => {
+  const played = has(r, p);
+  const sc = revealing ? `<span class="sc hidden">–</span>` : `<span class="sc ${played ? 'ok' : 'wait'}">${played ? '✔ played' : '…'}</span>`;
+  return `<div class="tok" data-p="${esc(p)}">${sc}<span class="av" style="background:${avColor(h, p)}">${esc((nm(p)[0] || '?').toUpperCase())}</span><span class="nm">${p === me.id ? 'You' : esc(nm(p))}</span></div>`;
+ }).join('');
+}
 async function playGroupReveal(d) {
  const g = d.game, rk = d.result.ranking, r = d.rounds[0];
- resetHands(g);
- say('The results are in…'); SFX.tick(); await wait(900);
- const lines = [];
+ $('arena').hidden = true; $('lineup').hidden = false; drawLineup(d, true);
+ const tok = p => $('lineup').querySelector(`.tok[data-p="${CSS.escape(p)}"]`);
+ say('The results are in…'); SFX.tick(); await wait(1000); $('call').innerHTML = '';
  for (let i = rk.length - 1; i >= 0; i--) {
-  lines.unshift(`${i + 1}. ${esc(nm(rk[i]))} <small style="font-size:.7em">${fmtMove(g, r.picks[rk[i]])}</small>`);
-  $('call').innerHTML = `<span class="ranks">${lines.join('<br>')}</span>`; SFX.tick(); await wait(650);
+  const t = tok(rk[i]), sc = t.querySelector('.sc');
+  sc.textContent = fmtMove(g, r.picks[rk[i]]); sc.className = 'sc pop';
+  t.insertAdjacentHTML('beforeend', `<span class="pl">${i + 1}</span>`);
+  i === 0 ? SFX.win() : SFX.tick(); await wait(i === rk.length - 1 ? 900 : 650);
  }
- await wait(900); $('call').innerHTML = '';
- $('nYou').textContent = nm(d.result.lp) + ' (last)'; $('nThem').textContent = nm(d.result.wp) + ' (1st)';
- await gavelSwing('left', $('hYou')); $('hThem').classList.add('win');
+ // gavel flies to last place
+ const lt = tok(d.result.lp), av = lt.querySelector('.av'), sc = $('scene'), gv = $('gavelFx'), im = $('impact');
+ const sr = sc.getBoundingClientRect(), ar = av.getBoundingClientRect(), x = ar.left + ar.width / 2 - sr.left;
+ const reach = 103, side = x + reach < sr.width - 8 ? 'left' : 'right';
+ gv.style.left = (side === 'left' ? x + reach : x - reach) + 'px';
+ gv.style.bottom = (sr.bottom - (ar.top + ar.height / 2) - 4) + 'px';
+ gv.className = 'gavelFx'; void gv.offsetWidth; gv.classList.add(side); SFX.whoosh();
+ lt.classList.add('flat');
+ await wait(650);
+ SFX.bonk(); SFX.squish(.04);
+ im.style.left = x + 'px'; im.style.bottom = (sr.bottom - (ar.top + ar.height / 2) - 50) + 'px'; im.className = 'impact'; void im.offsetWidth; im.classList.add('go');
+ sc.classList.remove('shake'); void sc.offsetWidth; sc.classList.add('shake');
+ await wait(500);
+ tok(d.result.wp).classList.add('win');
  $('pickMsg').textContent = `${nm(d.result.lp)} came in last. ${nm(d.result.wp)} wins!`;
- await wait(800);
+ await wait(1200);
+ gv.style.left = ''; gv.style.bottom = ''; im.style.bottom = '';
 }
 function renderGroupVerdict(d) {
  const r = d.result, rk = r.ranking, rd = d.rounds[0];

@@ -13,7 +13,7 @@ An installable web app (PWA) for Android and iPhone, backed by Supabase. Players
 Households need `supabase/households.sql` run once after `schema.sql`.
 - Squabble contracts with configurable stakes (winner picks, loser picks, loser does it, veto, custom)
 - Sign with your finger, or amend with counter-offers until both sign
-- Three games, best of 3, playable on your own time or live: Rock Paper Scissors, Quick Draw (fastest reaction after DRAW!), Stop the Bar (stop the slider closest to center)
+- Seven games, best of 3 in rivalries and one shot each in group cases: Rock Paper Scissors, Quick Draw, Stop the Bar, Tap Frenzy, Memory Flash, Rotten Egg, High Card
 - Scenes that match the squabble (courtroom, food, chores, entertainment, driving, boxing ring); appeals and verdicts always happen in the courtroom
 - A bench of judges by squabble type (I.M. Wright, Matt R. O'Taste, O.R. Derr, I.D. Kare), with the Supreme Gourd hearing appeals. Placeholder art in `judges.js`
 - Appeals: 3 per person per month, double or nothing with an extra stake the other side can accept, amend or deny
