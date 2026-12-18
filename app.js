@@ -1274,7 +1274,7 @@ function objPop(text, side, stamp) {
  el.innerHTML = stamp ? `<b>${text}</b>` : `<img src="img/burst.webp" alt=""><b>${text}</b>`;
  sc.appendChild(el); setTimeout(() => el.remove(), stamp ? 1900 : 1500);
 }
-const lockPicks = v => { document.querySelectorAll('.pick').forEach(b => b.disabled = v); if (v) $('barBtn').disabled = true; };
+const lockPicks = v => { document.querySelectorAll('.pick').forEach(b => b.disabled = v); if (v) $('barBtn').disabled = true; $('scene').classList.toggle('trayOff', v); };
 function setScore(d, upto) {
  const part = {...d, rounds: completed(d).slice(0, upto)}, sc = score(part);
  $('pYou').innerHTML = pips(sc[me.id]); $('pThem').innerHTML = pips(sc[other(me.id)]);

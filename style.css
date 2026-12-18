@@ -764,3 +764,11 @@ details.card{border-width:1.5px;border-color:#2a3550;box-shadow:none;background:
 .vsBadge{font-weight:900}
 .mBackX{z-index:9}
 .cardSpot{top:64%}
+/* tray: solid, and it slides away during reveals and while you wait */
+.tray{background:#151c2b;border-color:#2a3550;transition:transform .3s cubic-bezier(.3,1.3,.5,1),opacity .2s}
+.tray .pick,.tray .pads button{opacity:1}
+.scene.trayOff .tray{transform:translateY(140%);opacity:0;pointer-events:none}
+.scene.trayOff .hint{display:none}
+.arena,.lineup{transition:bottom .3s ease}
+.scene.hasTray.trayOff .arena{bottom:7%}
+.scene.hasTray.trayOff .lineup{bottom:7%}
