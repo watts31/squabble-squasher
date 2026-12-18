@@ -48,7 +48,7 @@ const GAME_ART = {card:'img/card-back.webp', qd:'img/hand-point.webp', rps:'img/
 const gIcon = k => GAME_ART[k] ? `<img class="gico" src="${GAME_ART[k]}" alt="">` : `<span class="gico e">${GAME_ICON[k] || '🎲'}</span>`;
 const GAME_ICON = {rps:'✊', qd:'👉', bar:'🎯', tap:'👆', mem:'📜', egg:'🥚', card:'🃏'};
 const HIGH_WINS = {tap:1, mem:1, egg:1, card:1};
-const CARD = v => (['','','2','3','4','5','6','7','8','9','10','J','Q','K','A'][v] || v) + (v % 2 ? '♥' : '♠');
+const CARD = v => (['','','2','3','4','5','6','7','8','9','10','J','Q','K','A'][v] || v) + (v % 2 ? (Math.floor(v / 2) % 2 ? '♥' : '♦') : (Math.floor(v / 2) % 2 ? '♠' : '♣'));
 const PANEL = {rps:'pickRowWrap', qd:'qdPanel', bar:'barPanel', tap:'tapPanel', mem:'memPanel', egg:'eggPanel', card:'cardPanel'};
 function showPanel(g) { for (const k in PANEL) $(PANEL[k]).hidden = k !== g; }
 const has = (r, p) => r.picks[p] != null;
@@ -268,6 +268,7 @@ function statusOf(d, ridOverride) {
 
 /* ---------- supabase data ---------- */
 async function fetchAll() {
+ const housesP = fetchHouses().catch(() => {});
  const [{data: rv, error: e1}, {data: sq, error: e2}] = await Promise.all([
   sb.from('rivalries').select('*').order('created_at', {ascending:false}),
   sb.from('squabbles').select('*').order('updated_at', {ascending:false}).limit(200)]);
@@ -275,9 +276,24 @@ async function fetchAll() {
  if (netDown && !pendingSends) { netDown = false; netBar(); }
  rivals = rv; rows = sq;
  rivals.unshift(practiceRiv()); Object.assign(names, BOT_NAMES);
- await fetchHouses();
+ await housesP;
  rows = rows.concat(LS.get(prKey(), []));
  await fetchNames();
+ saveSnap();
+}
+/* a copy of the main page's data on this phone, so the app opens instantly and refreshes in the background */
+const snapKey = id => 'ss_snap_' + id;
+function saveSnap() {
+ if (!me) return;
+ const lite = x => { const d = {...x.data}; if (d.sig) d.sig = Object.fromEntries(Object.keys(d.sig).map(k => [k, '1'])); return {...x, data: d, _snap: 1}; };
+ try { localStorage.setItem(snapKey(me.id), JSON.stringify({me, rivals: rivals.filter(r => !r.practice), rows: rows.filter(x => !isPractice(x.id)).slice(0, 80).map(lite), houses: houses.filter(h => !h.practice), names, avs})); } catch {}
+}
+function loadSnap(uid) {
+ try { const s = JSON.parse(localStorage.getItem(snapKey(uid)) || 'null'); if (!s || !s.me) return false;
+  me = s.me; rivals = [practiceRiv(), ...s.rivals]; houses = [practiceHouse(), ...s.houses];
+  Object.assign(names, BOT_NAMES, s.names || {}); Object.assign(avs, s.avs || {});
+  rows = (s.rows || []).concat(LS.get(prKey(), [])); return true;
+ } catch { return false; }
 }
 async function fetchHouses() {
  houses = [practiceHouse()];
@@ -354,7 +370,7 @@ async function mutate(id, fn) {
  let sent = null; // what we tried to save when the signal dropped
  for (let i = 0, net = 0; i < 4; i++) {
   let row;
-  try { row = i ? await fetchRow(id) : get(id); }
+  try { row = (i || get(id)?._snap) ? await fetchRow(id) : get(id); }   // never save over a case from the phone's saved copy
   catch (e) { if (isNet(e) && net++ < 50) { await offlineWait(); i--; continue; } toast('Could not load: ' + e.message); return null; }
   if (!row) return null;
   if (sent && row.version === sent.v && stableJSON(row.data) === stableJSON(sent.d)) return row; // it landed before the drop
@@ -416,7 +432,7 @@ async function boot() {
  if (inviteCode) LS.set('ss_invite', inviteCode); else inviteCode = LS.get('ss_invite', null);
  sb.auth.onAuthStateChange((ev, session) => {
   if (ev === 'PASSWORD_RECOVERY') { recovering = true; go('reset'); return; }
-  if (ev === 'SIGNED_OUT') { me = null; rivals = []; rows = []; names = {}; showAuth(); }
+  if (ev === 'SIGNED_OUT') { if (me) try { localStorage.removeItem(snapKey(me.id)); } catch {} me = null; rivals = []; rows = []; names = {}; showAuth(); }
  });
  const {data: {session}} = await sb.auth.getSession();
  if (recovering) return;
@@ -483,8 +499,12 @@ $('resetForm').onsubmit = async e => {
  recovering = false; toast('Password updated'); afterSignIn(data.user);
 };
 async function afterSignIn(user, nameHint) {
- go('loading');
- let {data: prof, error: pe} = await sb.from('profiles').select('id,name,avatar').eq('id', user.id).maybeSingle();
+ const instant = !nameHint && !inviteCode && !houseCode && loadSnap(user.id);
+ if (instant) { renderRivals(); go('rivals'); } else go('loading');
+ if (!me || me.id !== user.id) me = {id: user.id, name: user.user_metadata?.name || '', avatar: LS.get('ss_av_' + user.id, null)};
+ const profP = sb.from('profiles').select('id,name,avatar').eq('id', user.id).maybeSingle();
+ const dataP = fetchAll();
+ let {data: prof, error: pe} = await profP;
  if (pe) ({data: prof} = await sb.from('profiles').select('id,name').eq('id', user.id).maybeSingle());
  if (!prof) {   // trigger normally creates it; this is a fallback
   const name = (nameHint || user.user_metadata?.name || user.email.split('@')[0]).slice(0, 24);
@@ -492,7 +512,7 @@ async function afterSignIn(user, nameHint) {
  }
  me = {id: user.id, name: prof.name, avatar: prof.avatar || LS.get('ss_av_' + user.id, null)};
  if (!prof.avatar && me.avatar && !pe) sb.from('profiles').update({avatar: me.avatar}).eq('id', me.id).then(() => {});   // picked before the avatar column existed
- await fetchAll();
+ await dataP; saveSnap();
  subscribe(); pushRefresh();
  if (location.search || location.hash) history.replaceState(history.state, '', location.pathname);
  const fineFirst = done => { if (LS.get('ss_fine_' + me.id, false)) return false; aboutAfter = done; openAbout('rivals', true); return true; };
@@ -500,7 +520,8 @@ async function afterSignIn(user, nameHint) {
  if (houseCode) { const code = houseCode; houseCode = null; LS.del('ss_house');
   const {data: hid, error} = await sb.rpc('join_household', {code});
   if (error) toast(error.message); else { await fetchHouses(); await fetchNames(); toast(`Welcome to ${houses.find(h => h.id === hid)?.name || 'the court'}!`); openHouse(hid); fineFirst(() => openHouse(hid)); return; } }
-  renderRivals(); go('rivals');
+  if (!instant) { renderRivals(); go('rivals'); }
+  else if (document.querySelector('[data-s=rivals].on')) renderRivals(); else refreshView(cur);   // they may have moved on while we loaded
  if (openCase) { const id = openCase; openCase = null; if (get(id)) { if (!fineFirst(() => openSquabble(id))) openSquabble(id); return; } }
  fineFirst(null);
 }
@@ -976,7 +997,7 @@ function docHTML(d) {
  const a = d.author, b = d.players.find(x => x !== a);
  const n = Object.keys(d.sig || {}).length;
  const stamp = n >= 2 ? '<div class="cf-stamp ok">APPROVED</div>' : n === 1 ? '<div class="cf-stamp">FILED</div>' : '';
- const sig = (p, role) => `<div><div class="cf-sig">${d.sig?.[p] ? `<img alt="${esc(nm(p))}'s signature" src="${d.sig[p]}">` : ''}</div><span>${role} · ${esc(nm(p))}</span></div>`;
+ const sig = (p, role) => `<div><div class="cf-sig">${d.sig?.[p]?.length > 4 ? `<img alt="${esc(nm(p))}'s signature" src="${d.sig[p]}">` : ''}</div><span>${role} · ${esc(nm(p))}</span></div>`;
  const cn = d.counter ? ` · REV ${d.counter}` : '';
  const trial = `${gameName(d.game)} · best of 3`;
  const vs = (p1, p2) => `<div class="cf-vs"><span class="p1">${esc(nm(p1))}</span><b class="vsb">VS</b><span class="p2">${esc(nm(p2))}</span></div>`;
@@ -1245,8 +1266,15 @@ function resetHands(g = 'rps') {
  document.querySelectorAll('#arena .htag').forEach(t => t.remove());
 }
 // a playing card: face down (v null) or face up with its value
-const cardEl = v => v == null ? '<div class="pcard"><img src="img/card-back.webp" alt="card"></div>'
- : `<div class="pcard up"><img src="img/card-face.webp" alt=""><b class="${v % 2 ? 'red' : ''}">${CARD(v).slice(0, -1)}<i>${CARD(v).slice(-1)}</i></b></div>`;
+// a playing card: face down (v null) or a real card face: rank and suit in the corners, a big emblem in the middle
+const cardEl = v => {
+ if (v == null) return '<div class="pcard"><img src="img/card-back.webp" alt="card"></div>';
+ const c = CARD(v), rank = c.slice(0, -1), suit = c.slice(-1), court = v >= 11;
+ return `<div class="pcard up${v % 2 ? ' red' : ''}${court ? ' court' : ''}"><img src="img/card-face.webp" alt="${esc(c)}">`
+  + `<span class="ci tl">${rank}<i>${suit}</i></span><span class="ci br">${rank}<i>${suit}</i></span>`
+  + (court ? `<b class="cpip">${rank}<i>${suit}</i></b>` : `<b class="cpip">${suit}</b>`) + '</div>';
+};
+function showDrawn(v) { const f = $('cardFace'); f.className = 'cardFace shown'; f.innerHTML = cardEl(v); }
 // a little name tag under a hand during reveals
 function handTag(h, text, cls = '') { h.parentElement.insertAdjacentHTML('beforeend', `<span class="htag ${cls}">${esc(text)}</span>`); }
 const say = t => $('call').innerHTML = `<span>${t}</span>`;
@@ -1327,7 +1355,7 @@ async function renderMatch() {
   if (g === 'bar') placeDart(v, 'red', '');
   $('pickMsg').textContent = g === 'rps' ? 'Your pick is in ✓' : 'Your turn is in ✓';
   waitingOn([o], g === 'rps' ? `You picked ${v}. Hang tight!` : `You got ${fmtMove(g, v)}. Hang tight!`);
-  lockPicks(true); setPanel(g, 'done', fmtMove(g, v));
+  lockPicks(true); setPanel(g, 'done', fmtMove(g, v)); if (g === 'card') showDrawn(v);
  } else {
   $('pickMsg').textContent = YOUR_TURN[g] || 'Your turn';
   lockPicks(false); setPanel(g, 'idle');
@@ -1487,7 +1515,7 @@ $('cardBtn').addEventListener('pointerdown', e => {
  e.preventDefault(); if ($('cardBtn').disabled || animating || card.state !== 'idle') return;
  card.state = 'reveal'; $('cardBtn').disabled = true; SFX.paper();
  const v = 2 + Math.floor(Math.random() * 13);
- setTimeout(() => { const f = $('cardFace'); f.className = 'cardFace up' + (v % 2 ? ' red' : ''); f.textContent = CARD(v); $('cardLbl').textContent = `You drew ${CARD(v)}`; SFX.knock(); card.state = 'done'; submitMove(v); }, 450);
+ setTimeout(() => { showDrawn(v); $('cardLbl').textContent = `You drew ${CARD(v)}`; SFX.knock(); card.state = 'done'; submitMove(v); }, 450);
 });
 function qdScene(st) { const sc = $('scene'); sc.classList.remove('qdIdle', 'qdWait', 'qdGo'); if (st) sc.classList.add('qd' + st[0].toUpperCase() + st.slice(1)); }
 // during Objection!, a tap anywhere on the courtroom counts (not just the button)

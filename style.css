@@ -804,3 +804,16 @@ details.card{border-width:1.5px;border-color:#2a3550;box-shadow:none;background:
 .stkn{font:800 13px system-ui,sans-serif;font-family:inherit;color:var(--ink);background:#151c2b;border:1.5px solid #2a3550;padding:3px 10px;line-height:1.3;white-space:nowrap}
 
 .gico[src*='card-back']{width:auto!important;object-fit:contain}
+
+/* full-deck card faces */
+.pcard .ci{position:absolute;display:flex;flex-direction:column;align-items:center;font-family:"Lilita One",sans-serif;font-weight:400;font-size:clamp(15px,4.4vw,21px);line-height:.95;color:#2a1c16}
+.pcard .ci i{font-style:normal;font-size:.85em}
+.pcard .ci.tl{top:9%;left:13%}.pcard .ci.br{bottom:9%;right:13%;transform:rotate(180deg)}
+.pcard .cpip{position:absolute;inset:0;display:grid;place-items:center;align-content:center;font-family:"Lilita One",sans-serif;font-weight:400;font-size:clamp(46px,14vw,66px);line-height:.9;color:#2a1c16}
+.pcard.court .cpip{font-size:clamp(40px,12vw,56px);color:#b8891f;-webkit-text-stroke:1.5px #6b4a10;text-shadow:0 2px 0 rgba(0,0,0,.15)}
+.pcard.court .cpip i{display:block;font-style:normal;font-size:.55em;color:#2a1c16;-webkit-text-stroke:0;text-align:center}
+.pcard.red .ci,.pcard.red .cpip,.pcard.red.court .cpip i{color:var(--redd)}
+.pcard.court.red .cpip{color:#b8891f}
+.cardSpot .cardFace.shown{background:none;width:auto;height:auto;font-size:0;animation:flipIn .45s cubic-bezier(.3,1.4,.5,1)}
+.cardSpot .cardFace.shown .pcard{width:112px}
+.pcard .ci.tl{top:12%;left:17%}.pcard .ci.br{bottom:12%;right:17%}
