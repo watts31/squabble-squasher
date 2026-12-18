@@ -763,3 +763,4 @@ details.card{border-width:1.5px;border-color:#2a3550;box-shadow:none;background:
 .vstatus{margin:6px 0 0;text-align:center;font-weight:800;font-size:13px;line-height:1.3;color:var(--goldl);min-height:1.3em}
 .vsBadge{font-weight:900}
 .mBackX{z-index:9}
+.cardSpot{top:64%}
