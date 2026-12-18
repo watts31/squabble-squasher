@@ -58,6 +58,7 @@ Negative: text, letters, words, multiple characters, two characters, full body, 
 Template: "Glossy 3D cartoon mobile game character, a cute {veg} character as a courtroom judge, {face}, wearing a traditional white British judge's wig with neat rolled curls on the sides{extra}, black judge's robe with a white collar and black tie, holding a small wooden gavel in one hand and raising the other open cartoon hand, shown from the chest up, facing forward, whole wig and head visible with space above, chunky clean shapes, thick dark navy outline, centered, isolated on a plain solid bright magenta background"
 - right (I.M. Wright): orange butternut squash with a short green stem on top / round gold-rimmed glasses, one eyebrow raised, stern but fair look
 - taste (Matt R. O'Taste): dark green acorn squash with deep ridges and an orange patch, short brown stem on top / smug half-closed eyes and a confident little smile, a gold monocle on one eye
+  Redone 2026-12-18: same prompt, quantity 3 (30 tokens), picked the 2nd, cropped at 84% to show robe and gavel.
 - chores (O.R. Derr): tall bright green zucchini / furious furrowed eyebrows and a wide open shouting mouth, very loud and strict
 - idk (I.D. Kare): pale yellow spaghetti squash / droopy sleepy half-closed eyes, mid-yawn, bored and unbothered / extra: the wig slightly crooked
 - supreme (The Supreme Gourd): big round orange pumpkin with a curly green stem / wise, regal and stern, bushy white eyebrows / extra: a small shiny gold crown on top of the wig, gold trim on the robe
