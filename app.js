@@ -1515,7 +1515,7 @@ const AV_COLORS = ['#2f7f78','#c0582f','#6b57a6','#b8891f','#a8466e','#3d6ea6','
 const avColor = (h, pid) => AV_COLORS[Math.max(0, h.members.indexOf(pid)) % AV_COLORS.length];
 // list icons: a person's initial in their color (avatars will slot in here later)
 const pColor = pid => { if (pid === BOT) return '#4f6382'; let x = 0; for (const c of String(pid)) x = (x * 31 + c.charCodeAt(0)) >>> 0; return AV_COLORS[x % AV_COLORS.length]; };
-const AVATARS = [['tomato','Tomato Juror'],['eggplant','Eggplant Bailiff'],['banana','Banana Judge'],['pepper','Pepper Lawyer'],['carrot','Carrot Reporter'],['broccoli','Broccoli Detective'],['strawberry','Strawberry Foreperson'],['avocado','Avocado Clerk'],['pineapple','Pineapple Sheriff'],['lemon','Lemon Prosecutor'],['onion','Onion Witness'],['potato','Potato Defendant']];
+const AVATARS = [['tomato','Tomato Juror'],['eggplant','Eggplant Law Student'],['banana','Banana Judge'],['pepper','Pepper Lawyer'],['carrot','Carrot Reporter'],['broccoli','Broccoli Detective'],['strawberry','Strawberry Foreperson'],['avocado','Avocado Clerk'],['pineapple','Pineapple Sheriff'],['lemon','Lemon Prosecutor'],['onion','Onion Witness'],['potato','Potato Defendant']];
 const avs = {};   // person id -> avatar key
 const avOf = pid => { const k = pid === me?.id ? me.avatar : avs[pid]; return AVATARS.some(a => a[0] === k) ? k : null; };
 const avFace = pid => { const k = avOf(pid); return k ? `<img src="img/av/${k}.webp" alt="">` : esc((nm(pid) || '?')[0].toUpperCase()); };

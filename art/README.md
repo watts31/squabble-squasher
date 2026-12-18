@@ -16,3 +16,9 @@ Exact prompts for each character: avatar_prompts_round3.json. Tomato and banana 
 - tomato: "...tomato character dressed as a courtroom juror with a white collar and a little striped necktie, the whole head and leafy stem..., cheeky smile..."
 - banana: "...banana character wearing a traditional white British judge's wig with neat rolled curls on the sides, ... only the top of the shoulders in a black robe..., goofy grin..."
 - potato (final): "...lumpy brown russet potato character with a few tiny sprouts and freckle spots, a smooth bald round potato head with no hair and no ears, dressed as the defendant with a loosened necktie..."
+
+## Eggplant swap (2026-12-18)
+Bailiff replaced with Eggplant Law Student (user pick). Prompt:
+"Close-up avatar portrait of a cute cartoon eggplant character, the entire head is one glossy deep purple eggplant with purple skin everywhere including the whole face, a green leafy calyx cap on top, dressed as a juror in a mustard cardigan over a collared shirt with round glasses, ...(template)..., wide toothy grin and one raised eyebrow, full of personality, ..."
+Negative adds: human face, skin-colored face, peach skin, human ears, human nose, police, uniform.
+Original: Downloads/squasher-avatar-eggplant-lawstudent.jpg
