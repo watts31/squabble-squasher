@@ -15,9 +15,9 @@ const STAKES = [
  ['loser_does','Loser does it','The loser handles the task.'],
  ['veto','Winner gets a veto','Loser offers 3 options, winner chooses or vetoes.'],
  ['custom','Custom terms','Write your own stakes.']];
-const GAMES = [['rps','Rock Paper Scissors','Best of 3, dramatic reveal',1],['qd','Quick Draw','Wait for DRAW!, then tap. Fastest wins',1],['bar','Stop the Bar','Stop the slider closest to the center',1],
+const GAMES = [['rps','Rock Paper Scissors','Best of 3, dramatic reveal',1],['qd','Quick Draw','Wait for DRAW!, then tap. Fastest wins',1],['bar','Bullseye','Throw a dart. Closest to the bullseye wins',1],
  ['tap','Tap Frenzy','Most taps in 10 seconds',1],['mem','Memory Flash','Repeat the color pattern. Longest wins',1],['egg','Rotten Egg','Pick an egg. Most points wins, rotten scores 0',1],['card','High Card','Draw a card. Highest wins',1]];
-const HOW = {rps:'Make your pick.', qd:'Tap to start, wait for DRAW!, then tap as fast as you can. Tapping early is a foul.', bar:'Tap Start, then stop the slider as close to the center line as you can.',
+const HOW = {rps:'Make your pick.', qd:'Tap to start, wait for DRAW!, then tap as fast as you can. Tapping early is a foul.', bar:'Tap Aim, then tap Throw when the crosshair is over the bullseye. It keeps moving, so time it!',
  tap:'Tap Start, then tap the button as many times as you can in 10 seconds.', mem:'Watch the pads light up, then repeat the pattern. It grows by one each time.', egg:'Pick one egg. Some are worth more points. One might be rotten!', card:'Draw one card. Highest card wins. Aces are high.'};
 const GAME_ICON = {rps:'✊', qd:'👉', bar:'🎯', tap:'👆', mem:'🧠', egg:'🥚', card:'🃏'};
 const HIGH_WINS = {tap:1, mem:1, egg:1, card:1};
@@ -26,7 +26,16 @@ const PANEL = {rps:'pickRowWrap', qd:'qdPanel', bar:'barPanel', tap:'tapPanel', 
 function showPanel(g) { for (const k in PANEL) $(PANEL[k]).hidden = k !== g; }
 const has = (r, p) => r.picks[p] != null;
 const FOUL = 9999;
-function fmtMove(g, v) { if (g === 'qd') return v >= FOUL ? 'Foul!' : (v / 1000).toFixed(3) + 's'; if (g === 'bar') return v.toFixed(1) + ' off';
+/* ---- Bullseye: distance from center (0 = bullseye, 50 = edge) with the throw angle tucked into the last decimals ---- */
+const BULL = {x: .499, y: .491, r: .41};             // bullseye spot and playable radius, as fractions of the board image
+const DART = {tipx: .008, tipy: .994};               // where the tip sits in the dart image
+const dartVal = (dist, ang) => Math.round(Math.min(50, dist) * 10) / 10 + (Math.round(((ang % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI) * 49) / 1000);
+function dartPos(v, seed) {
+ const dist = Math.floor(v * 10 + 1e-6) / 10, code = Math.round(v * 1000) % 100;
+ const ang = code > 0 && code < 50 ? code / 49 * 2 * Math.PI : ((String(seed).split('').reduce((a, c) => a * 31 + c.charCodeAt(0), 7) >>> 0) % 628) / 100;
+ return {dist, ang, fx: BULL.x + Math.cos(ang) * (dist / 50) * BULL.r, fy: BULL.y + Math.sin(ang) * (dist / 50) * BULL.r};
+}
+function fmtMove(g, v) { if (g === 'qd') return v >= FOUL ? 'Foul!' : (v / 1000).toFixed(3) + 's'; if (g === 'bar') return (Math.floor(v * 10 + 1e-6) / 10).toFixed(1) + ' off';
  if (g === 'tap') return v + ' taps'; if (g === 'mem') return v + ' long'; if (g === 'egg') return v === 0 ? 'Rotten!' : v + ' pts'; if (g === 'card') return CARD(v); return v; }
 const better = (g, a, b) => HIGH_WINS[g] ? a > b : a < b;
 function roundWinner(d, r) { const [a, b] = d.players, va = r.picks[a], vb = r.picks[b];
@@ -176,7 +185,7 @@ function botMove(g, n) {
  if (g === 'egg') return Math.random() < 1 / 6 ? 0 : 1 + Math.floor(Math.random() * 10);
  if (g === 'card') return 2 + Math.floor(Math.random() * 13);
  if (g === 'qd') return Math.random() < .1 ? FOUL : 230 + Math.round(Math.random() * 220);
- if (g === 'bar') return +(Math.random() * (10 + n * 4)).toFixed(1);
+ if (g === 'bar') return dartVal(3 + Math.random() * (24 + n * 3), Math.random() * Math.PI * 2);
  return ['rock','paper','scissors'][Math.floor(Math.random()*3)];
 }
 function resolveRound(d) {
@@ -836,7 +845,7 @@ function statsHTML(st) {
   return `<tr><td>${label}</td>${v.map((x, i) => `<td${i === best ? ' class="best"' : ''}>${x}</td>`).join('')}</tr>`; };
  return `<div class="sec">Head to head</div><table class="h2h"><thead><tr><th>${st.total} case${st.total === 1 ? '' : 's'} settled</th><th>${esc(nm(me.id))}</th><th>${esc(nm(st.op))}</th></tr></thead><tbody>
   ${row('Wins', p => st.wins[p])}${row('Win rate', pct, false)}${row('Best streak', p => st.best[p])}${row('Flawless (2–0)', p => st.flawless[p])}
-  ${row('Comebacks', p => st.comebacks[p])}${row('Appeals won', p => `${st.apWon[p]} of ${st.apFiled[p]}`, false)}${row('Favorite throw', fav, false)}${(st.fast[me.id] != null || st.fast[st.op] != null) ? row('Fastest draw', p => st.fast[p] == null ? '–' : fmtMove('qd', st.fast[p]), false) : ''}${(st.aim[me.id] != null || st.aim[st.op] != null) ? row('Closest bar stop', p => st.aim[p] == null ? '–' : fmtMove('bar', st.aim[p]), false) : ''}${(st.taps[me.id] != null || st.taps[st.op] != null) ? row('Most taps', p => st.taps[p] ?? 0) : ''}${(st.memo[me.id] != null || st.memo[st.op] != null) ? row('Longest memory', p => st.memo[p] ?? 0) : ''}</tbody></table>`;
+  ${row('Comebacks', p => st.comebacks[p])}${row('Appeals won', p => `${st.apWon[p]} of ${st.apFiled[p]}`, false)}${row('Favorite throw', fav, false)}${(st.fast[me.id] != null || st.fast[st.op] != null) ? row('Fastest draw', p => st.fast[p] == null ? '–' : fmtMove('qd', st.fast[p]), false) : ''}${(st.aim[me.id] != null || st.aim[st.op] != null) ? row('Closest to bullseye', p => st.aim[p] == null ? '–' : fmtMove('bar', st.aim[p]), false) : ''}${(st.taps[me.id] != null || st.taps[st.op] != null) ? row('Most taps', p => st.taps[p] ?? 0) : ''}${(st.memo[me.id] != null || st.memo[st.op] != null) ? row('Longest memory', p => st.memo[p] ?? 0) : ''}</tbody></table>`;
 }
 function bragFor(d, rid) {
  const st = rivalStats(rid); if (!st) return {html: '', text: ''};
@@ -1138,7 +1147,7 @@ async function renderMatch() {
  if (animating) { needRender = true; return; }
  if (row.data.ffa) return renderGroupMatch(row);
  const d = row.data, o = other(me.id);
- $('arena').hidden = false; $('lineup').hidden = true; $('gavelFx').style.left = '';
+ $('arena').hidden = false; $('lineup').hidden = true; $('gavelFx').style.left = ''; $('gavelFx').style.bottom = ''; showBoard(false);
  $('scene').className = 'scene court';
  $('nYou').textContent = nm(me.id); $('nThem').textContent = nm(o);
  $('mJudge').innerHTML = JD.svg(judgeOf(d));
@@ -1157,13 +1166,14 @@ async function renderMatch() {
  if (d.phase !== 'match') return openSquabble(cur);
  const g = d.game || 'rps';
  resetHands(g);
- showPanel(g); $('arena').hidden = false; $('lineup').hidden = true;
+ showPanel(g); $('arena').hidden = g === 'bar'; $('lineup').hidden = true; showBoard(g === 'bar'); clearDarts();
  stopMinigames();
  const r = d.rounds[d.rounds.length - 1];
  const how = HOW[g];
  if (has(r, me.id)) {
   const v = r.picks[me.id];
   if (g === 'rps') $('hYou').innerHTML = art(v);
+  if (g === 'bar') placeDart(v, 'red', '');
   $('pickMsg').textContent = g === 'rps' ? `You locked in ${v}. Waiting for ${nm(o)} to pick…` : `You scored ${fmtMove(g, v)}. Waiting for ${nm(o)}…`;
   lockPicks(true); setPanel(g, 'done', fmtMove(g, v));
  } else {
@@ -1174,6 +1184,7 @@ async function renderMatch() {
 }
 async function playRound(r, d) {
  const g = d.game || 'rps';
+ if (g === 'bar') return playDartRound(r, d);
  if (g !== 'rps') return playScoreRound(r, d, g);
  const o = other(me.id), mine = r.picks[me.id], theirs = r.picks[o];
  resetHands();
@@ -1256,8 +1267,8 @@ function stopMinigames() { clearTimeout(qd.timer); cancelAnimationFrame(bar.raf)
 function setPanel(g, state, text) {
  if (g === 'qd') { qd.state = state; const b = $('qdBtn'); b.className = 'qdBtn' + (state === 'done' ? ' done' : ''); b.disabled = state === 'done' || animating;
   b.textContent = state === 'done' ? `Your time: ${text}` : 'Tap to start'; }
- if (g === 'bar') { bar.state = state; const b = $('barBtn'); b.disabled = state === 'done' || animating; b.textContent = state === 'done' ? `Your shot: ${text}` : 'Start';
-  if (state === 'idle') $('barMark').style.left = '0%'; }
+ if (g === 'bar') { bar.state = state; const b = $('barBtn'); b.disabled = state === 'done' || animating; b.textContent = state === 'done' ? `Your shot: ${text}` : 'Aim';
+  if (state === 'idle') { $('barAim').hidden = true; } }
  if (g === 'tap') { tap.state = state; const b = $('tapBtn'); b.className = 'qdBtn tapBtn' + (state === 'done' ? ' done' : ''); b.disabled = state === 'done' || animating; b.textContent = state === 'done' ? `You: ${text}` : 'Start'; }
  if (g === 'mem') { mem.state = state; const b = $('memBtn'); b.disabled = state === 'done' || animating; b.textContent = state === 'done' ? `You: ${text}` : 'Start'; $('pads').classList.add('off'); }
  if (g === 'egg') { egg.state = state; const box = $('eggs');
@@ -1329,20 +1340,69 @@ $('qdBtn').addEventListener('pointerdown', e => {
  }
 });
 
-/* ----- Stop the Bar ----- */
+/* ----- Bullseye ----- */
+function showBoard(on) { $('boardFx').hidden = !on; if (!on) clearDarts(); }
+function clearDarts() { $('boardFx').querySelectorAll('.dartFx,.dtag').forEach(x => x.remove()); }
+function placeDart(v, color, seed, opts = {}) {
+ const b = $('boardFx'), p = dartPos(v, seed), W = b.clientWidth;
+ const dw = W * .26, el = document.createElement('img');
+ el.className = 'dartFx' + (opts.fly ? ' fly ' + (opts.from || 'l') : ''); el.src = `img/dart-${color}.webp`; el.alt = '';
+ el.style.width = dw + 'px'; el.style.left = (p.fx * W - DART.tipx * dw) + 'px'; el.style.top = (p.fy * W - DART.tipy * dw) + 'px';
+ b.appendChild(el);
+ if (opts.tag) { const t = document.createElement('span'); t.className = 'dtag ' + color; t.textContent = opts.tag;
+  t.style.left = (p.fx * W + dw * .55) + 'px'; t.style.top = (p.fy * W - dw * .95) + 'px'; b.appendChild(t); el._tag = t; }
+ return el;
+}
 $('barBtn').addEventListener('pointerdown', e => {
  e.preventDefault(); const b = $('barBtn'); if (b.disabled || animating) return;
+ const board = $('boardFx'), aim = $('barAim');
  if (bar.state === 'idle') {
   const n = (get(cur)?.data.rounds.length || 1) - 1;
-  bar.period = Math.max(650, 1400 * Math.pow(.82, n)); bar.state = 'moving'; bar.t0 = performance.now(); b.textContent = 'STOP!'; SFX.tick();
-  const step = now => { const ph = ((now - bar.t0) % bar.period) / bar.period; bar.pos = ph < .5 ? ph * 200 : (1 - ph) * 200;
-   $('barMark').style.left = bar.pos + '%'; if (bar.state === 'moving') bar.raf = requestAnimationFrame(step); };
+  bar.period = Math.max(900, 2100 * Math.pow(.85, n)); bar.state = 'moving'; bar.t0 = performance.now(); b.textContent = 'THROW!'; SFX.tick();
+  aim.hidden = false;
+  const step = now => { const t = (now - bar.t0) / bar.period, A = BULL.r * .95;
+   const rad = A * Math.abs(Math.sin(t * Math.PI * 1.3)), th = t * 2 * Math.PI * .62 + .7;   // rosette: always on the board, passes through the bullseye
+   bar.x = Math.cos(th) * rad; bar.y = Math.sin(th) * rad;
+   aim.style.left = ((BULL.x + bar.x) * 100) + '%'; aim.style.top = ((BULL.y + bar.y) * 100) + '%';
+   if (bar.state === 'moving') bar.raf = requestAnimationFrame(step); };
   bar.raf = requestAnimationFrame(step);
  } else if (bar.state === 'moving') {
-  cancelAnimationFrame(bar.raf); bar.state = 'done';
-  const dist = +Math.abs(bar.pos - 50).toFixed(1); b.textContent = `Your shot: ${fmtMove('bar', dist)}`; b.disabled = true; SFX.bonk(); submitMove(dist);
+  cancelAnimationFrame(bar.raf); bar.state = 'done'; aim.hidden = true;
+  const dist = Math.hypot(bar.x, bar.y) / BULL.r * 50, v = dartVal(dist, Math.atan2(bar.y, bar.x));
+  placeDart(v, 'red', '', {fly: true}); SFX.whoosh(); setTimeout(() => SFX.knock(.0), 260);
+  b.textContent = `Your shot: ${fmtMove('bar', v)}`; b.disabled = true; setTimeout(() => submitMove(v), 700);
  }
 });
+/* reveal: both darts fly in, the farther one gets gaveled into a puff */
+async function playDartRound(r, d) {
+ const o = other(me.id), mine = r.picks[me.id], theirs = r.picks[o], ri = d.rounds.indexOf(r);
+ $('arena').hidden = true; showBoard(true); clearDarts();
+ say('And the darts are…'); SFX.tick(); await wait(700); $('call').innerHTML = '';
+ const dm = placeDart(mine, 'red', me.id + ri, {fly: true, from: 'l', tag: `You ${fmtMove('bar', mine).replace(' off', '')}`}); SFX.whoosh(); await wait(260); SFX.knock(0); await wait(650);
+ const dt = placeDart(theirs, 'blue', o + ri, {fly: true, from: 'r', tag: `${nm(o)} ${fmtMove('bar', theirs).replace(' off', '')}`}); SFX.whoosh(); await wait(260); SFX.knock(0); await wait(800);
+ const w = roundWinner(d, r);
+ if (!w) { say('Tie!'); SFX.boing(); $('pickMsg').textContent = `Dead even at ${fmtMove('bar', mine)}. Tie!`; await wait(900); return; }
+ const iWin = w === me.id, loser = iWin ? dt : dm;
+ await gavelAt(loser);
+ $('pickMsg').textContent = iWin ? `${fmtMove('bar', mine)} beats ${fmtMove('bar', theirs)}. You were closer! Point to you.` : `${fmtMove('bar', theirs)} beats ${fmtMove('bar', mine)}. ${nm(o)} was closer.`;
+ await wait(700);
+}
+function puffAt(x, y) {
+ const sc = $('scene'); sc.querySelectorAll('.puff').forEach(p => p.remove());
+ const pf = document.createElement('img'); pf.className = 'puff'; pf.src = 'img/puff.webp'; pf.alt = '';
+ pf.style.left = x + 'px'; pf.style.top = y + 'px'; sc.appendChild(pf); setTimeout(() => pf.remove(), 1200);
+}
+async function gavelAt(el) {
+ const sc = $('scene'), gv = $('gavelFx'), sr = sc.getBoundingClientRect(), er = el.getBoundingClientRect();
+ const x = er.left + er.width / 2 - sr.left, y = er.top + er.height / 2 - sr.top;
+ const reach = 103, side = x + reach < sr.width - 8 ? 'left' : 'right';
+ gv.style.left = (side === 'left' ? x + reach : x - reach) + 'px'; gv.style.bottom = (sr.height - y - 4) + 'px';
+ gv.className = 'gavelFx'; void gv.offsetWidth; gv.classList.add(side); SFX.whoosh();
+ await wait(650); SFX.bonk(); SFX.squish(.04);
+ el.classList.add('gone'); if (el._tag) el._tag.classList.add('gone'); puffAt(x, y);
+ sc.classList.remove('shake'); void sc.offsetWidth; sc.classList.add('shake');
+ await wait(900); gv.style.left = ''; gv.style.bottom = '';
+}
 
 /* ================= households & group cases ================= */
 const AV_COLORS = ['#2f7f78','#c0582f','#6b57a6','#b8891f','#a8466e','#3d6ea6','#4f8a3f','#7a5536'];
@@ -1507,6 +1567,7 @@ async function ffaReject() {
 }
 async function renderGroupMatch(row) {
  const d = row.data, g = d.game, r = d.rounds[0];
+ showBoard(false);
  $('scene').className = 'scene court';
  $('nYou').textContent = nm(me.id); $('nThem').textContent = `${d.players.length - 1} others`;
  $('pYou').innerHTML = ''; $('pThem').innerHTML = '';
@@ -1520,7 +1581,8 @@ async function renderGroupMatch(row) {
  }
  if (d.phase !== 'match') return openSquabble(cur);
  resetHands(g);
- showPanel(g); $('arena').hidden = true; $('lineup').hidden = false; drawLineup(d, false);
+ showPanel(g); $('arena').hidden = true; $('lineup').hidden = false; drawLineup(d, false); showBoard(false);
+ if (g === 'bar' && !has(r, me.id)) { $('lineup').hidden = true; showBoard(true); }
  stopMinigames();
  if (has(r, me.id)) {
   const left = d.players.filter(p => !has(r, p));

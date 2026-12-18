@@ -566,3 +566,19 @@ button img,button svg,.item svg{pointer-events:none}
 .lic.stack.n3 .av:nth-child(3){left:34px;top:9px;bottom:auto}
 .lic.stack.n1 .av{left:7px;top:2px;width:42px;height:42px;font-size:19px}
 .lic.stack .more{right:-4px;bottom:-2px}
+
+/* Bullseye */
+.boardFx{position:absolute;left:50%;bottom:5%;width:min(70vw,310px);aspect-ratio:1;transform:translateX(-50%);z-index:2}
+.boardFx .bimg{display:block;width:100%;height:100%;filter:drop-shadow(2.5px 0 0 #0e1320) drop-shadow(-2.5px 0 0 #0e1320) drop-shadow(0 2.5px 0 #0e1320) drop-shadow(0 -2.5px 0 #0e1320) drop-shadow(0 6px 0 rgba(0,0,0,.35))}
+.boardFx .aim{position:absolute;width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;border:4px solid #fff;box-shadow:0 0 0 2.5px #0e1320,inset 0 0 0 2.5px #0e1320;pointer-events:none}
+.boardFx .aim::before,.boardFx .aim::after{content:"";position:absolute;background:#fff;box-shadow:0 0 0 2px #0e1320}
+.boardFx .aim::before{left:50%;top:-12px;bottom:-12px;width:3px;margin-left:-1.5px}
+.boardFx .aim::after{top:50%;left:-12px;right:-12px;height:3px;margin-top:-1.5px}
+.dartFx{position:absolute;z-index:3;pointer-events:none;filter:drop-shadow(2px 0 0 #0e1320) drop-shadow(-2px 0 0 #0e1320) drop-shadow(0 2px 0 #0e1320) drop-shadow(0 -2px 0 #0e1320) drop-shadow(-3px 5px 2px rgba(0,0,0,.35));transform-origin:0% 100%;transition:opacity .08s linear .55s,transform .08s linear .55s}
+.dartFx.fly{animation:dartIn .28s cubic-bezier(.3,.6,.4,1) both}
+.dartFx.fly.r{animation-name:dartInR}
+@keyframes dartIn{0%{transform:translate(-160px,180px) scale(1.7);opacity:0}70%{opacity:1}88%{transform:translate(4px,-4px) scale(1.04)}100%{transform:none}}
+@keyframes dartInR{0%{transform:translate(170px,200px) scale(1.7);opacity:0}70%{opacity:1}88%{transform:translate(4px,-4px) scale(1.04)}100%{transform:none}}
+.dartFx.gone,.dtag.gone{opacity:0;transform:scale(.4)}
+.dtag{position:absolute;z-index:4;white-space:nowrap;font-family:"Lilita One",sans-serif;font-size:14px;padding:2px 8px;border-radius:999px;border:2px solid #0e1320;color:#fff;transform:translate(0,-50%);animation:pop .25s ease-out both;transition:opacity .08s linear .55s}
+.dtag.red{background:var(--red)}.dtag.blue{background:#3d5a99}
