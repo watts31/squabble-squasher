@@ -538,3 +538,7 @@ button img,button svg,.item svg{pointer-events:none}
 .puff{position:absolute;width:clamp(130px,36vw,190px);height:auto;z-index:3;pointer-events:none;transform:translate(-50%,-50%) scale(.2);opacity:0;animation:puff 1s cubic-bezier(.2,.7,.3,1) forwards}
 @keyframes puff{0%{transform:translate(-50%,-50%) scale(.2) rotate(-8deg);opacity:0}12%{opacity:1}55%{opacity:.95}100%{transform:translate(-50%,-50%) scale(1.05) rotate(6deg);opacity:0}}
 @media (prefers-reduced-motion:reduce){.puff{display:none}}
+
+/* thin navy outline around the illustrated hands so they separate from the courtroom */
+.hand .himg{filter:drop-shadow(2.5px 0 0 #0e1320) drop-shadow(-2.5px 0 0 #0e1320) drop-shadow(0 2.5px 0 #0e1320) drop-shadow(0 -2.5px 0 #0e1320)}
+.pick i img{filter:drop-shadow(1.2px 0 0 #0e1320) drop-shadow(-1.2px 0 0 #0e1320) drop-shadow(0 1.2px 0 #0e1320) drop-shadow(0 -1.2px 0 #0e1320)}
