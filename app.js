@@ -1240,9 +1240,15 @@ function finish(d) {
 /* ---------- match ---------- */
 const pips = n => [0, 1].map(i => `<i class="pip${i < n ? ' on' : ''}"></i>`).join('');
 function resetHands(g = 'rps') {
- ['hYou','hThem'].forEach(i => { $(i).className = 'hand ' + (i === 'hYou' ? 'you' : 'them') + (g === 'rps' || g === 'mem' || g === 'qd' ? ' art' : '') + (g === 'qd' ? ' point' : ''); if (g === 'rps') $(i).innerHTML = art('fist'); else if (g === 'qd') $(i).innerHTML = art('point'); else if (g === 'mem') $(i).innerHTML = '<img class="pileimg" src="img/stack-1.webp" alt="">'; else $(i).textContent = GAME_ICON[g] || '✊'; });
+ ['hYou','hThem'].forEach(i => { $(i).className = 'hand ' + (i === 'hYou' ? 'you' : 'them') + (g === 'rps' || g === 'mem' || g === 'qd' || g === 'card' ? ' art' : '') + (g === 'qd' ? ' point' : '') + (g === 'card' ? ' cardh' : ''); if (g === 'rps') $(i).innerHTML = art('fist'); else if (g === 'card') $(i).innerHTML = cardEl(null); else if (g === 'qd') $(i).innerHTML = art('point'); else if (g === 'mem') $(i).innerHTML = '<img class="pileimg" src="img/stack-1.webp" alt="">'; else $(i).textContent = GAME_ICON[g] || '✊'; });
  const gv = $('gavelFx'); gv.className = 'gavelFx'; $('impact').className = 'impact'; $('call').innerHTML = '';
+ document.querySelectorAll('#arena .htag').forEach(t => t.remove());
 }
+// a playing card: face down (v null) or face up with its value
+const cardEl = v => v == null ? '<div class="pcard"><img src="img/card-back.webp" alt="card"></div>'
+ : `<div class="pcard up"><img src="img/card-face.webp" alt=""><b class="${v % 2 ? 'red' : ''}">${CARD(v).slice(0, -1)}<i>${CARD(v).slice(-1)}</i></b></div>`;
+// a little name tag under a hand during reveals
+function handTag(h, text, cls = '') { h.parentElement.insertAdjacentHTML('beforeend', `<span class="htag ${cls}">${esc(text)}</span>`); }
 const say = t => $('call').innerHTML = `<span>${t}</span>`;
 const YOUR_TURN = {rps: 'Your pick', qd: 'Tap anywhere!', bar: 'Your throw', mem: 'Your turn', card: 'Your draw', tap: 'Your turn', egg: 'Your pick'};
 // big "Waiting on …" in the courtroom, and a thinking bubble on their avatar
@@ -1354,11 +1360,15 @@ async function playScoreRound(r, d, g) {
  resetHands(g); $('cardPanel').hidden = true; $('arena').hidden = false; $('hint').textContent = '';
  const hy = $('hYou'), ht = $('hThem');
  if (g === 'qd') { for (let i = 0; i < 20 && $('scene').querySelector('.objFx'); i++) await wait(100); $('call').innerHTML = ''; }   // let your own objection finish
- say(g === 'qd' ? 'Order!' : 'And the shots are…'); SFX.tick(); await wait(700); SFX.tick();
+ say(g === 'qd' ? 'Order!' : g === 'card' ? 'Cards on the table…' : 'And the shots are…'); SFX.tick(); await wait(700); SFX.tick();
+ if (g === 'card') { $('call').innerHTML = '';
+  hy.innerHTML = cardEl(mine); hy.classList.add('flip'); SFX.paper(); handTag(hy, 'You'); await wait(650);
+  ht.innerHTML = cardEl(theirs); ht.classList.add('flip'); SFX.paper(); handTag(ht, nm(o)); await wait(1000); }
  if (g === 'qd') { const w0 = roundWinner(d, r);
   if (w0) { const side = w0 === me.id ? 'you' : 'them'; $('call').innerHTML = ''; (side === 'you' ? hy : ht).classList.add('jab'); objPop('OBJECTION!', side); SFX.knock(); await wait(1100); }
   else if (mine >= FOUL && theirs >= FOUL) { $('call').innerHTML = ''; objPop('OVERRULED!', 'mid', true); SFX.boing(); await wait(1100); } }
- $('call').innerHTML = `<span class="duel">${fmtMove(g, mine)}<small>vs</small>${fmtMove(g, theirs)}</span>`; SFX.whoosh(); await wait(1100); $('call').innerHTML = '';
+ if (g === 'qd') { $('call').innerHTML = ''; handTag(hy, `You ${fmtMove(g, mine)}`, 'gold'); SFX.tick(); await wait(450); handTag(ht, `${nm(o)} ${fmtMove(g, theirs)}`, 'gold'); SFX.tick(); await wait(1000); }
+ else if (g !== 'card') { $('call').innerHTML = `<span class="duel">${fmtMove(g, mine)}<small>vs</small>${fmtMove(g, theirs)}</span>`; SFX.whoosh(); await wait(1100); $('call').innerHTML = ''; }
  const w = roundWinner(d, r);
  if (!w) { say('Tie!'); SFX.boing(); $('pickMsg').textContent = `Dead even at ${fmtMove(g, mine)}. Tie!`; await wait(900); return; }
  const iWin = w === me.id;
@@ -1379,10 +1389,7 @@ async function gavelSwing(side, loserHand) {
  SFX.bonk(); SFX.squish(.04);
  const hr = loserHand.getBoundingClientRect(), sr = sc.getBoundingClientRect();
  // the losing hand vanishes in a puff of smoke
- sc.querySelectorAll('.puff').forEach(x => x.remove());
- const pf = document.createElement('img'); pf.className = 'puff'; pf.src = 'img/puff.webp'; pf.alt = '';
- pf.style.left = (hr.left + hr.width / 2 - sr.left) + 'px'; pf.style.top = (hr.top + hr.height * .45 - sr.top) + 'px';
- sc.appendChild(pf); setTimeout(() => pf.remove(), 1200);
+ puffAt(hr.left + hr.width / 2 - sr.left, hr.top + hr.height * .45 - sr.top);
  setTimeout(() => g.classList.add('gone'), 110);   // the gavel disappears into the smoke
  sc.classList.remove('shake'); void sc.offsetWidth; sc.classList.add('shake');
  await wait(420);
@@ -1571,14 +1578,14 @@ async function playStackRound(r, d) {
  const o = other(me.id), mine = r.picks[me.id], theirs = r.picks[o];
  resetHands('mem');
  const hy = $('hYou'), ht = $('hThem');
- for (const h of [hy, ht]) { h.className = 'hand stackh' + (h === ht ? ' them' : ''); h.innerHTML = '<img class="pileimg" src="img/stack-1.webp" alt="" style="visibility:hidden"><b class="stkn">0</b>'; }
+ for (const h of [hy, ht]) { h.className = 'hand stackh' + (h === ht ? ' them' : ''); h.innerHTML = `<img class="pileimg" src="img/stack-1.webp" alt="" style="visibility:hidden"><b class="stkn">${h === hy ? 'You' : esc(nm(other(me.id)))} 0</b>`; }
  say('Show us the evidence…'); SFX.tick(); await wait(700); $('call').innerHTML = '';
  const top = Math.max(mine, theirs), shown = n => Math.min(n, 12);
  for (let k = 1; k <= top; k++) {
   for (const [h, n] of [[hy, mine], [ht, theirs]]) if (k <= n) {
    const im = h.querySelector('.pileimg'); im.src = `img/stack-${Math.min(k, 12)}.webp`; im.style.visibility = 'visible';
    im.classList.remove('grow'); void im.offsetWidth; im.classList.add('grow');
-   h.querySelector('.stkn').textContent = k;
+   h.querySelector('.stkn').textContent = `${h === hy ? 'You' : nm(other(me.id))} ${k}`;
   }
   SFX.note(300 + Math.min(k, 14) * 28); await wait(k < 6 ? 190 : 120);
  }
@@ -1591,10 +1598,17 @@ async function playStackRound(r, d) {
  $('pickMsg').textContent = iWin ? `${fmtMove('mem', mine)} beats ${fmtMove('mem', theirs)}. Sharp memory! Point to you.` : `${fmtMove('mem', theirs)} beats ${fmtMove('mem', mine)}. ${nm(o)} remembered more.`;
  await wait(700);
 }
+/* effect images are loaded and decoded up front, so the poof never shows up late */
+const FX_IMG = {};
+['img/puff.webp', 'img/gavel.webp', 'img/burst.webp', 'img/card-back.webp', 'img/card-face.webp', 'img/dart-red.webp', 'img/dart-blue.webp'].forEach(src => {
+ const im = new Image(); im.src = src; im.decode?.().catch(() => {}); FX_IMG[src] = im; });
 function puffAt(x, y) {
  const sc = $('scene'); sc.querySelectorAll('.puff').forEach(p => p.remove());
- const pf = document.createElement('img'); pf.className = 'puff'; pf.src = 'img/puff.webp'; pf.alt = '';
- pf.style.left = x + 'px'; pf.style.top = y + 'px'; sc.appendChild(pf); setTimeout(() => pf.remove(), 1200);
+ const pf = document.createElement('img'); pf.className = 'puff'; pf.alt = '';
+ pf.style.left = x + 'px'; pf.style.top = y + 'px';
+ const go = () => { sc.appendChild(pf); setTimeout(() => pf.remove(), 1200); };
+ pf.src = 'img/puff.webp';
+ if (pf.complete && pf.naturalWidth) go(); else { pf.onload = go; setTimeout(() => { if (!pf.isConnected) go(); }, 400); }
 }
 async function gavelAt(el) {
  const sc = $('scene'), gv = $('gavelFx'), sr = sc.getBoundingClientRect(), er = el.getBoundingClientRect();
