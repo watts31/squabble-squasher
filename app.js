@@ -34,6 +34,9 @@ const STAKES = [
  ['custom','Custom terms','Write your own stakes.']];
 const GAMES = [['rps','Rock Paper Scissors','Best of 3, dramatic reveal',1],['qd','Quick Draw','Wait for DRAW!, then tap. Fastest wins',1],['bar','Bullseye','Throw a dart. Closest to the bullseye wins',1],
  ['tap','Tap Frenzy','Most taps in 10 seconds',1],['mem','Recall','Repeat the evidence pattern. Longest wins',1],['egg','Rotten Egg','Pick an egg. Most points wins, rotten scores 0',1],['card','High Card','Draw a card. Highest wins',1]];
+const RETIRED = ['egg', 'tap'];   // hidden for now; kept so old cases still open
+const LIVE_GAMES = GAMES.filter(g => !RETIRED.includes(g[0]));
+const defGame = () => { const g = LS.get('ss_defgame', 'rps'); return RETIRED.includes(g) ? 'rps' : g; };
 const HOW = {rps:'Make your pick.', qd:'Tap to start, wait for DRAW!, then tap as fast as you can. Tapping early is a foul.', bar:'Tap Aim, then tap Throw when the crosshair is over the bullseye. It keeps moving, so time it!',
  tap:'Tap Start, then tap the button as many times as you can in 10 seconds.', mem:'Watch the evidence light up, then tap it back in the same order. It grows by one each time.', egg:'Pick one egg. Some are worth more points. One might be rotten!', card:'Draw one card. Highest card wins. Aces are high.'};
 const GAME_ART = {rps:'img/hand-fist.webp', bar:'img/target.webp', mem:'img/icon-recall.webp'};
@@ -602,7 +605,7 @@ function renderRivals() {
 $('needsYou').onclick = e => { const b = e.target.closest('[data-id]'); if (b) openSquabble(b.dataset.id); };
 $('practiceBtn').onclick = () => openRivalry(PRACTICE);
 function startWith(rid) { curRiv = rid; cur = null;
- pending = {kind:'new', from:'main', terms:{q:'', cat:'court', stake:'loser_picks', custom:'', game:LS.get('ss_defgame','rps'), type:'idk'}, catPicked:false, typePicked:false};
+ pending = {kind:'new', from:'main', terms:{q:'', cat:'court', stake:'loser_picks', custom:'', game:defGame(), type:'idk'}, catPicked:false, typePicked:false};
  renderDraft(); go('draft'); }
 $('startBtn').onclick = () => {
  const opts = rivals.filter(r => r.player_b && !r.practice && !r.blocked_by).concat(rivals.filter(r => r.practice)), live = opts.filter(r => !r.practice);
@@ -676,7 +679,7 @@ function renderHome() {
 }
 $('lists').onclick = e => { const v = e.target.closest('[data-view]'); if (v) return viewCaseFile(v.dataset.view); if (e.target.closest('#toggleSettled')) { showAllSettled = !showAllSettled; return renderHome(); } const b = e.target.closest('.case'); if (b) openSquabble(b.dataset.id); };
 $('newSq').onclick = () => {
- pending = {kind:'new', terms:{q:'', cat:'court', stake:'loser_picks', custom:'', game:LS.get('ss_defgame','rps'), type:'idk'}, catPicked:false, typePicked:false};
+ pending = {kind:'new', terms:{q:'', cat:'court', stake:'loser_picks', custom:'', game:defGame(), type:'idk'}, catPicked:false, typePicked:false};
  renderDraft(); go('draft');
 };
 
@@ -747,7 +750,7 @@ $('leaveHouse').onclick = async () => {
 };
 
 /* ---------- game lab: straight to the game, nothing saved ---------- */
-function renderLab() { $('labGrid').innerHTML = GAMES.map(([k, n]) => `<button data-lab="${k}"><i>${gIcon(k)}</i><span>${esc(n)}</span></button>`).join(''); }
+function renderLab() { $('labGrid').innerHTML = LIVE_GAMES.map(([k, n]) => `<button data-lab="${k}"><i>${gIcon(k)}</i><span>${esc(n)}</span></button>`).join(''); }
 $('labGrid').onclick = e => { const b = e.target.closest('[data-lab]'); if (b) startLab(b.dataset.lab); };
 function startLab(g) {
  stopMinigames();
@@ -793,7 +796,7 @@ function renderDraft() {
  if (!pending.typePicked) t.type = guessType(t);
  $('types').innerHTML = TYPES.map(k => { const j = JD.list[k]; return `<button class="opt${t.type === k ? ' on' : ''}" data-k="${k}"><span class="jm">${JD.svg(k)}</span><div><b>${j.type}</b><span>${j.blurb}. Judge: ${esc(j.short)}</span></div></button>`; }).join('');
  $('stakes').innerHTML = STAKES.map(([k, n, s]) => `<button class="opt${t.stake === k ? ' on' : ''}" data-k="${k}"><i class="dot"></i><div><b>${n}</b><span>${s}</span></div></button>`).join('');
- $('games').innerHTML = GAMES.map(([k, n, s, ok]) => `<button class="opt gopt${t.game === k ? ' on' : ''}" data-k="${k}"${ok ? '' : ' disabled'}><i class="gtile">${gIcon(k)}</i><div><b>${n}</b><span>${s}</span></div></button>`).join('');
+ $('games').innerHTML = LIVE_GAMES.map(([k, n, s, ok]) => `<button class="opt gopt${t.game === k ? ' on' : ''}" data-k="${k}"${ok ? '' : ' disabled'}><i class="gtile">${gIcon(k)}</i><div><b>${n}</b><span>${s}</span></div></button>`).join('');
  $('customWrap').style.display = t.stake === 'custom' ? 'block' : 'none';
  $('toContract').textContent = am ? 'Review the new terms' : 'Write up the contract';
 }
@@ -803,7 +806,7 @@ function renderGroupDraft() {
  $('q').value = t.q; $('custom').value = t.custom;
  const ST = [['loser_does','Last place does it','Chores and errands: lowest score handles it.'],['loser_picks','Last place picks','Nobody wants to decide? Last place has to.'],['winner_picks','Winner picks','Top score gets the final say.'],['custom','Custom terms','Write your own stakes for last place.']];
  $('stakes').innerHTML = ST.map(([k, n, x]) => `<button class="opt${t.stake === k ? ' on' : ''}" data-k="${k}"><i class="dot"></i><div><b>${n}</b><span>${x}</span></div></button>`).join('');
- $('games').innerHTML = GAMES.filter(g => g[0] !== 'rps').map(([k, n, x]) => `<button class="opt gopt${t.game === k ? ' on' : ''}" data-k="${k}"><i class="gtile">${gIcon(k)}</i><div><b>${n}</b><span>${x}</span></div></button>`).join('');
+ $('games').innerHTML = LIVE_GAMES.filter(g => g[0] !== 'rps').map(([k, n, x]) => `<button class="opt gopt${t.game === k ? ' on' : ''}" data-k="${k}"><i class="gtile">${gIcon(k)}</i><div><b>${n}</b><span>${x}</span></div></button>`).join('');
  $('customWrap').style.display = t.stake === 'custom' ? 'block' : 'none';
  $('toContract').textContent = 'Write up the group case';
 }
@@ -1635,7 +1638,7 @@ $('memberList').onclick = async e => {
 };
 $('ffaBtn').onclick = () => {
  const h = house(); if (!h) return;
- pending = {kind:'ffa', house: h.id, terms:{q:'', cat:'court', stake:'loser_does', custom:'', game:(LS.get('ss_defgame','qd') === 'rps' ? 'qd' : LS.get('ss_defgame','qd')), type:'right'}, catPicked:true, typePicked:true};
+ pending = {kind:'ffa', house: h.id, terms:{q:'', cat:'court', stake:'loser_does', custom:'', game:(defGame() === 'rps' ? 'qd' : defGame()), type:'right'}, catPicked:true, typePicked:true};
  renderDraft(); go('draft');
 };
 function groupCard(x) {
@@ -1853,8 +1856,8 @@ function renderProfile() {
  renderPushSetting();
  $('setSound').classList.toggle('on', SFX.isOn()); $('setSound').setAttribute('aria-checked', SFX.isOn());
  $('setExit').classList.toggle('on', LS.get('ss_askexit', true)); $('setExit').setAttribute('aria-checked', LS.get('ss_askexit', true));
- const dg = LS.get('ss_defgame', 'rps');
- $('setGame').innerHTML = GAMES.map(([k, n]) => `<option value="${k}"${k === dg ? ' selected' : ''}>${n}</option>`).join('');
+ const dg = RETIRED.includes(LS.get('ss_defgame', 'rps')) ? 'rps' : LS.get('ss_defgame', 'rps');
+ $('setGame').innerHTML = LIVE_GAMES.map(([k, n]) => `<option value="${k}"${k === dg ? ' selected' : ''}>${n}</option>`).join('');
 }
 /* ---------- avatar picker ---------- */
 function renderAvPick() {
