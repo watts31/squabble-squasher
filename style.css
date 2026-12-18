@@ -817,3 +817,11 @@ details.card{border-width:1.5px;border-color:#2a3550;box-shadow:none;background:
 .cardSpot .cardFace.shown{background:none;width:auto;height:auto;font-size:0;animation:flipIn .45s cubic-bezier(.3,1.4,.5,1)}
 .cardSpot .cardFace.shown .pcard{width:112px}
 .pcard .ci.tl{top:12%;left:17%}.pcard .ci.br{bottom:12%;right:17%}
+
+/* image suit emblems */
+.pcard .ci img.sui{width:.95em;height:.95em;margin-top:2px;display:block}
+.pcard .cpip img.sui{width:58%;height:auto;filter:drop-shadow(0 2px 0 rgba(0,0,0,.18))}
+.pcard .cpip.art{display:block}
+.pcard .cpip.art>img:first-child{position:absolute;left:50%;top:50%;width:66%;transform:translate(-50%,-54%);filter:drop-shadow(0 2px 0 rgba(0,0,0,.2))}
+.pcard .cpip.art img.sui{position:absolute;width:24%;right:22%;bottom:22%;left:auto}
+.pcard .cpip.art.ace>img:first-child{width:56%}

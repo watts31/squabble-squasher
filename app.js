@@ -1267,12 +1267,17 @@ function resetHands(g = 'rps') {
 }
 // a playing card: face down (v null) or face up with its value
 // a playing card: face down (v null) or a real card face: rank and suit in the corners, a big emblem in the middle
+const SUIT_IMG = {'♥': 'heart', '♦': 'diamond', '♠': 'spade', '♣': 'club'};
+const COURT_ART = {J: 'img/av/pepper.webp', Q: 'img/av/strawberry.webp', K: 'img/av/banana.webp', A: 'img/ev-scales.webp'};
 const cardEl = v => {
  if (v == null) return '<div class="pcard"><img src="img/card-back.webp" alt="card"></div>';
  const c = CARD(v), rank = c.slice(0, -1), suit = c.slice(-1), court = v >= 11;
+ const si = `<img class="sui" src="img/suit-${SUIT_IMG[suit]}.webp" alt="">`;
+ const mid = court
+  ? `<b class="cpip art${rank === 'A' ? ' ace' : ''}"><img src="${COURT_ART[rank]}" alt=""></b>`
+  : `<b class="cpip">${si}</b>`;
  return `<div class="pcard up${v % 2 ? ' red' : ''}${court ? ' court' : ''}"><img src="img/card-face.webp" alt="${esc(c)}">`
-  + `<span class="ci tl">${rank}<i>${suit}</i></span><span class="ci br">${rank}<i>${suit}</i></span>`
-  + (court ? `<b class="cpip">${rank}<i>${suit}</i></b>` : `<b class="cpip">${suit}</b>`) + '</div>';
+  + `<span class="ci tl">${rank}${si}</span><span class="ci br">${rank}${si}</span>` + mid + '</div>';
 };
 function showDrawn(v) { const f = $('cardFace'); f.className = 'cardFace shown'; f.innerHTML = cardEl(v); }
 // a little name tag under a hand during reveals
@@ -1629,7 +1634,7 @@ async function playStackRound(r, d) {
 }
 /* effect images are loaded and decoded up front, so the poof never shows up late */
 const FX_IMG = {};
-['img/puff.webp', 'img/gavel.webp', 'img/burst.webp', 'img/card-back.webp', 'img/card-face.webp', 'img/dart-red.webp', 'img/dart-blue.webp',
+['img/puff.webp', 'img/gavel.webp', 'img/burst.webp', 'img/card-back.webp', 'img/card-face.webp', 'img/suit-heart.webp', 'img/suit-diamond.webp', 'img/suit-spade.webp', 'img/suit-club.webp', 'img/ev-scales.webp', 'img/dart-red.webp', 'img/dart-blue.webp',
  ...Array.from({length: 12}, (_, i) => `img/stack-${i + 1}.webp`), 'img/hand-fist.webp', 'img/hand-paper.webp', 'img/hand-scissors.webp', 'img/hand-point.webp'].forEach(src => {
  const im = new Image(); im.src = src; im.decode?.().catch(() => {}); FX_IMG[src] = im; });
 function puffAt(x, y) {

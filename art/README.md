@@ -41,3 +41,13 @@ Green-screen background keyed out in code. Original: Downloads/squasher-puff-clo
 Card back: avatar settings at 2:3, 10 tokens. "A single playing card seen straight on from the back, upright rectangle with rounded corners filling most of the frame, deep navy blue with an ornate shiny gold border, a golden judge's gavel crossed over scales of justice emblem in the center, small gold corner flourishes, glossy 3D cartoon mobile game style, chunky and clean, thick dark navy outline around the card, perfectly flat and centered, isolated on a plain solid bright green background". Negative: text, letters, numbers, words, people, faces, hands, multiple cards, tilted, perspective, angled, fanned cards, table, background scenery, realistic photo.
 Card face: built in code from the back (cream center inside the same gold frame), because the generated face came out at an angle (10 tokens, unused).
 Original: Downloads/squasher-card-back.jpg -> img/card-back.webp, img/card-face.webp
+
+## Card suit emblems (2026-12-18)
+Phoenix 1.0, Illustration style (111dc692…), Fast, Small, 1:1, Medium contrast, prompt enhance off. 10 tokens each, 40 total.
+Negative: text, letters, numbers, playing card, card border, frame, multiple symbols, two symbols, background scenery, ground, shadow, realistic photo
+Prompt (with {suit}/{description} swapped): "A single cartoon {suit} playing card suit symbol, one {description}, glossy 3D cartoon style like a mobile game icon, chunky shiny shape with a thin shiny gold rim and a soft white highlight, thick dark navy outline, straight front view, centered, filling most of the frame, isolated on a plain solid bright green background"
+- heart: bright cherry red heart shape
+- diamond: bright cherry red diamond rhombus shape with four points
+- spade: glossy deep charcoal black spade shape with a short flared stem
+- club: glossy deep charcoal black club shape with three round lobes and a short flared stem
+Green keyed out → img/suit-*.webp (256px). Face cards use avatars (J pepper, Q strawberry, K banana), Ace uses ev-scales.
