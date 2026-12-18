@@ -5,6 +5,23 @@ const $ = i => document.getElementById(i);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone = o => JSON.parse(JSON.stringify(o));
 const wait = ms => new Promise(r => setTimeout(r, ms));
+/* double-tap guard: while an async click handler is still working, more taps on that control are ignored (game controls excluded) */
+(() => {
+ const d = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'onclick');
+ Object.defineProperty(HTMLElement.prototype, 'onclick', {configurable: true, get: d.get, set(fn) {
+  if (typeof fn !== 'function') return d.set.call(this, fn);
+  const el = this;
+  d.set.call(this, function (e) {
+   if (el.dataset.busy && !el.closest('[data-s=match]')) { e.preventDefault(); return; }
+   const r = fn.call(this, e);
+   if (r && typeof r.then === 'function' && !el.closest('[data-s=match]')) {
+    el.dataset.busy = '1'; const t = setTimeout(() => el.classList.add('busy'), 350);
+    r.finally(() => { clearTimeout(t); delete el.dataset.busy; el.classList.remove('busy'); });
+   }
+   return r;
+  });
+ }});
+})();
 
 /* ---------- constants ---------- */
 const CATS = [['court','Courtroom'],['food','Food'],['chores','Chores'],['fun','Entertainment'],['drive','Driving'],['ring','Anything else']];
@@ -884,7 +901,7 @@ function scoreboardHTML(st) {
  const dots = st.res.slice(-10).map(x => `<i class="${x.w === me.id ? 'w' : 'l'}">${x.w === me.id ? 'W' : 'L'}</i>`).join('');
  const t = titlesFor(st);
  return `<div class="sb"><div class="sbrow"><div class="sbp me${a > b ? ' lead' : ''}"><span>${esc(nm(me.id))}</span><b>${a}</b></div><div class="sbdash">–</div><div class="sbp op${b > a ? ' lead' : ''}"><span>${esc(nm(st.op))}</span><b>${b}</b></div></div>
-  <div class="sbline">${streakLine(st)}</div>${dots ? `<div class="dots">${dots}<small>Last ${Math.min(10, st.res.length)} cases, oldest to newest</small></div>` : ''}
+  <div class="sbline">${streakLine(st)}</div>${dots ? `<div class="dots">${dots}<small>${Math.min(10, st.res.length) === 1 ? 'Last case' : `Last ${Math.min(10, st.res.length)} cases, oldest to newest`}</small></div>` : ''}
   ${t.length ? `<div class="titles">${t.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}</div>`;
 }
 function statsHTML(st) {
@@ -1188,7 +1205,7 @@ function resetHands(g = 'rps') {
  const gv = $('gavelFx'); gv.className = 'gavelFx'; $('impact').className = 'impact'; $('call').innerHTML = '';
 }
 const say = t => $('call').innerHTML = `<span>${t}</span>`;
-const lockPicks = v => document.querySelectorAll('.pick').forEach(b => b.disabled = v);
+const lockPicks = v => { document.querySelectorAll('.pick').forEach(b => b.disabled = v); if (v) $('barBtn').disabled = true; };
 function setScore(d, upto) {
  const part = {...d, rounds: completed(d).slice(0, upto)}, sc = score(part);
  $('pYou').innerHTML = pips(sc[me.id]); $('pThem').innerHTML = pips(sc[other(me.id)]);
@@ -1344,7 +1361,7 @@ $('tapBtn').addEventListener('pointerdown', e => {
  } else if (tap.state === 'go') { tap.n++; b.textContent = `TAP! ${tap.n}  ·  ${Math.ceil(Math.max(0, tap.end - performance.now()) / 1000)}s`; }
 });
 
-/* ----- Memory Flash ----- */
+/* ----- Recall ----- */
 const MEM_NOTES = [330, 392, 494, 587];
 function memFlash(i, ms = 380) { const pd = $('pads').children[i]; pd.classList.add('lit'); SFX.note(MEM_NOTES[i]); mem.timers.push(setTimeout(() => pd.classList.remove('lit'), ms)); }
 function memPlay() {
@@ -1522,7 +1539,7 @@ function renderHouseList() {
  $('houseList').innerHTML = houses.map(h => {
   const st = houseStats(h), titles = houseTitles(h, st), champ = h.members.find(p => (titles[p] || []).includes('Chief Justice'));
   const hot = houseRows(h.id).filter(x => statusOf(x.data).hot).length;
-  return `<button class="item${hot ? ' hot' : ''}" data-h="${esc(h.id)}">${licHouse(h)}<div><b>${esc(h.name)}${h.practice ? ' <small style="opacity:.7">(bots)</small>' : ''}</b><span>${h.members.length} members${hot ? ` · ${hot} need${hot === 1 ? 's' : ''} you` : ''}${champ ? ` · 👑 ${esc(nm(champ))}` : ''}</span></div></button>`;
+  return `<button class="item${hot ? ' hot' : ''}" data-h="${esc(h.id)}">${licHouse(h)}<div><b>${esc(h.name)}${h.practice ? ' <small style="opacity:.7">(bots)</small>' : ''}</b><span>${h.members.length} member${h.members.length === 1 ? "" : "s"}${hot ? ` · ${hot} need${hot === 1 ? 's' : ''} you` : ''}${champ ? ` · 👑 ${esc(nm(champ))}` : ''}</span></div></button>`;
  }).join('');
 }
 $('houseList').onclick = e => { const b = e.target.closest('[data-h]'); if (b) openHouse(b.dataset.h); };
@@ -1795,7 +1812,7 @@ function renderProfile() {
  const mine = rows.filter(x => !x.data.lab && x.data.phase === 'verdict' && (x.data.players || []).includes(me.id));
  const w = mine.filter(x => x.data.result.wp === me.id).length;
  const pinsOwed = rows.filter(x => x.data.pin && x.data.pin.status !== 'done' && x.data.phase === 'verdict' && x.data.result.wp === me.id).length;
- $('profStats').innerHTML = `<label class="l">Your record</label><div class="pstats"><div><b>${mine.length}</b><span>cases closed</span></div><div><b>${w}</b><span>wins</span></div><div><b>${mine.length ? Math.round(w * 100 / mine.length) : 0}%</b><span>win rate</span></div></div>${pinsOwed ? `<p class="note">${pinsOwed} pinned stake${pinsOwed === 1 ? ' is' : 's are'} still owed to you.</p>` : ''}`;
+ $('profStats').innerHTML = `<label class="l">Your record</label><div class="pstats"><div><b>${mine.length}</b><span>${mine.length === 1 ? 'case' : 'cases'} closed</span></div><div><b>${w}</b><span>wins</span></div><div><b>${mine.length ? Math.round(w * 100 / mine.length) : 0}%</b><span>win rate</span></div></div>${pinsOwed ? `<p class="note">${pinsOwed} pinned stake${pinsOwed === 1 ? ' is' : 's are'} still owed to you.</p>` : ''}`;
  renderPushSetting();
  $('setSound').classList.toggle('on', SFX.isOn()); $('setSound').setAttribute('aria-checked', SFX.isOn());
  $('setExit').classList.toggle('on', LS.get('ss_askexit', true)); $('setExit').setAttribute('aria-checked', LS.get('ss_askexit', true));
