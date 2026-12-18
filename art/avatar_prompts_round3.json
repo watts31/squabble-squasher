@@ -1,0 +1,52 @@
+[
+ {
+  "key": "eggplant",
+  "prompt": "Close-up avatar portrait of a cute cartoon eggplant character dressed as a courtroom bailiff with a navy uniform cap with a gold badge, the whole head and the entire cap fully visible with empty space above it, face large and filling most of the frame, only the top of the shoulders showing at the bottom, glossy 3D cartoon style, chunky shiny shapes, big expressive eyes, wide toothy grin and one raised eyebrow, full of personality, centered, facing the viewer, plain light gray background, soft studio lighting, mobile game profile icon",
+  "negative": "cropped head, cut off hat, hat touching the top edge, head touching the edge, full body, legs, feet, hands, arms, text, letters, words, watermark, multiple characters, busy background, realistic photo, human"
+ },
+ {
+  "key": "pepper",
+  "prompt": "Close-up avatar portrait of a cute cartoon red bell pepper character dressed as a courtroom lawyer with a black bow tie and suit collar, the whole head and green stem fully visible with empty space above it, face large and filling most of the frame, only the top of the shoulders showing at the bottom, glossy 3D cartoon style, chunky shiny shapes, big expressive eyes, confident smirk, centered, facing the viewer, plain light gray background, soft studio lighting, mobile game profile icon",
+  "negative": "cropped head, cut off hat, hat touching the top edge, head touching the edge, full body, legs, feet, hands, arms, text, letters, words, watermark, multiple characters, busy background, realistic photo, human"
+ },
+ {
+  "key": "carrot",
+  "prompt": "Close-up avatar portrait of a cute cartoon carrot character dressed as a court reporter with round glasses and a pencil tucked behind the leafy top, the whole head and leafy green top fully visible with empty space above it, face large and filling most of the frame, only the top of the shoulders showing at the bottom, glossy 3D cartoon style, chunky shiny shapes, big expressive eyes, focused, eager look, centered, facing the viewer, plain light gray background, soft studio lighting, mobile game profile icon",
+  "negative": "cropped head, cut off hat, hat touching the top edge, head touching the edge, full body, legs, feet, hands, arms, text, letters, words, watermark, multiple characters, busy background, realistic photo, human"
+ },
+ {
+  "key": "broccoli",
+  "prompt": "Close-up avatar portrait of a cute cartoon broccoli character dressed as a detective wearing a brown deerstalker cap, the whole head and the entire cap fully visible with empty space above it, face large and filling most of the frame, only the top of the shoulders showing at the bottom, glossy 3D cartoon style, chunky shiny shapes, big expressive eyes, suspicious squinting look, centered, facing the viewer, plain light gray background, soft studio lighting, mobile game profile icon",
+  "negative": "cropped head, cut off hat, hat touching the top edge, head touching the edge, full body, legs, feet, hands, arms, text, letters, words, watermark, multiple characters, busy background, realistic photo, human"
+ },
+ {
+  "key": "strawberry",
+  "prompt": "Close-up avatar portrait of a cute cartoon strawberry character dressed as the jury foreperson with a gold ribbon rosette pinned to a little collar, the whole head and leafy top fully visible with empty space above it, face large and filling most of the frame, only the top of the shoulders showing at the bottom, glossy 3D cartoon style, chunky shiny shapes, big expressive eyes, sweet, delighted smile, centered, facing the viewer, plain light gray background, soft studio lighting, mobile game profile icon",
+  "negative": "cropped head, cut off hat, hat touching the top edge, head touching the edge, full body, legs, feet, hands, arms, text, letters, words, watermark, multiple characters, busy background, realistic photo, human"
+ },
+ {
+  "key": "avocado",
+  "prompt": "Close-up avatar portrait of a cute cartoon half avocado character with the pit as its belly, dressed as a court clerk with tiny reading glasses on its nose, the whole head fully visible with empty space above it, face large and filling most of the frame, only the top of the shoulders showing at the bottom, glossy 3D cartoon style, chunky shiny shapes, big expressive eyes, polite, slightly fussy look, centered, facing the viewer, plain light gray background, soft studio lighting, mobile game profile icon",
+  "negative": "cropped head, cut off hat, hat touching the top edge, head touching the edge, full body, legs, feet, hands, arms, text, letters, words, watermark, multiple characters, busy background, realistic photo, human"
+ },
+ {
+  "key": "pineapple",
+  "prompt": "Close-up avatar portrait of a cute cartoon pineapple character dressed as a sheriff with a brown cowboy hat on top of its leaves and a gold star badge, the whole head and the entire hat fully visible with empty space above it, face large and filling most of the frame, only the top of the shoulders showing at the bottom, glossy 3D cartoon style, chunky shiny shapes, big expressive eyes, tough-guy squint and a smirk, centered, facing the viewer, plain light gray background, soft studio lighting, mobile game profile icon",
+  "negative": "cropped head, cut off hat, hat touching the top edge, head touching the edge, full body, legs, feet, hands, arms, text, letters, words, watermark, multiple characters, busy background, realistic photo, human"
+ },
+ {
+  "key": "lemon",
+  "prompt": "Close-up avatar portrait of a cute cartoon lemon character dressed as a prosecutor with a sharp necktie, the whole head fully visible with empty space above it, face large and filling most of the frame, only the top of the shoulders showing at the bottom, glossy 3D cartoon style, chunky shiny shapes, big expressive eyes, sour, puckered disapproving face, centered, facing the viewer, plain light gray background, soft studio lighting, mobile game profile icon",
+  "negative": "cropped head, cut off hat, hat touching the top edge, head touching the edge, full body, legs, feet, hands, arms, text, letters, words, watermark, multiple characters, busy background, realistic photo, human"
+ },
+ {
+  "key": "onion",
+  "prompt": "Close-up avatar portrait of a cute cartoon onion character dressed as a witness with a little bow tie, the whole head and the sprout on top fully visible with empty space above it, face large and filling most of the frame, only the top of the shoulders showing at the bottom, glossy 3D cartoon style, chunky shiny shapes, big expressive eyes, teary-eyed, dramatic, about to cry, centered, facing the viewer, plain light gray background, soft studio lighting, mobile game profile icon",
+  "negative": "cropped head, cut off hat, hat touching the top edge, head touching the edge, full body, legs, feet, hands, arms, text, letters, words, watermark, multiple characters, busy background, realistic photo, human"
+ },
+ {
+  "key": "potato",
+  "prompt": "Close-up avatar portrait of a cute cartoon potato character dressed as the defendant with a loosened necktie, the whole head fully visible with empty space above it, face large and filling most of the frame, only the top of the shoulders showing at the bottom, glossy 3D cartoon style, chunky shiny shapes, big expressive eyes, nervous, sweating, guilty-looking grin, centered, facing the viewer, plain light gray background, soft studio lighting, mobile game profile icon",
+  "negative": "cropped head, cut off hat, hat touching the top edge, head touching the edge, full body, legs, feet, hands, arms, text, letters, words, watermark, multiple characters, busy background, realistic photo, human"
+ }
+]

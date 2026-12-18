@@ -635,3 +635,16 @@ button img,button svg,.item svg{pointer-events:none}
 
 /* async button working */
 .busy{opacity:.65;pointer-events:none;transition:opacity .2s}
+
+/* ---------- avatars ---------- */
+.av.pic,.profBtn.pic,.bigAv.pic{overflow:hidden;padding:0;font-size:0}
+.av.pic img,.profBtn.pic img,.bigAv.pic img{width:112%;height:112%;margin:6% -6% -18%;object-fit:cover;object-position:50% 20%;display:block}
+.lic .av.pic,.mem .av.pic,.tok .av.pic{display:block}
+.profBtn.pic{background:var(--soft)}
+.bigAv.pic{background:var(--soft);width:104px;height:104px}
+.avHint{text-align:center;font-weight:800;color:var(--goldl);margin:-4px 0 10px;font-size:14px}
+.avGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+.avOpt{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px 5px;border-radius:14px;background:var(--soft);border:2.5px solid var(--line);color:var(--muted);font-size:11px;font-weight:800;line-height:1.1}
+.avOpt img{width:100%;max-width:64px;aspect-ratio:1;border-radius:50%;background:#2c3956;object-fit:cover;object-position:50% 20%}
+.avOpt.on{border-color:var(--gold);background:#3a2f18;color:var(--goldl);box-shadow:0 0 0 2px var(--gold)}
+.avOpt:active{transform:scale(.96)}

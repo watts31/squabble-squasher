@@ -281,8 +281,9 @@ const house = () => houses.find(h => h.id === curHouse) || null;
 async function fetchNames() {
  const ids = [...new Set(rivals.flatMap(r => [r.player_a, r.player_b]).concat(houses.flatMap(h => h.members)).filter(x => x && x !== me.id && !BOTS.includes(x)))];
  if (!ids.length) return;
- const {data} = await sb.from('profiles').select('id,name').in('id', ids);
- for (const p of data || []) names[p.id] = p.name;
+ let {data, error} = await sb.from('profiles').select('id,name,avatar').in('id', ids);
+ if (error) ({data} = await sb.from('profiles').select('id,name').in('id', ids));
+ for (const p of data || []) { names[p.id] = p.name; if (p.avatar) avs[p.id] = p.avatar; else delete avs[p.id]; }
 }
 async function fetchRow(id) {
  if (isPractice(id)) return get(id);
@@ -475,12 +476,13 @@ $('resetForm').onsubmit = async e => {
 };
 async function afterSignIn(user, nameHint) {
  go('loading');
- let {data: prof} = await sb.from('profiles').select('id,name').eq('id', user.id).maybeSingle();
+ let {data: prof, error: pe} = await sb.from('profiles').select('id,name,avatar').eq('id', user.id).maybeSingle();
+ if (pe) ({data: prof} = await sb.from('profiles').select('id,name').eq('id', user.id).maybeSingle());
  if (!prof) {   // trigger normally creates it; this is a fallback
   const name = (nameHint || user.user_metadata?.name || user.email.split('@')[0]).slice(0, 24);
   const r = await sb.from('profiles').insert({id: user.id, name}).select().single(); prof = r.data || {id: user.id, name};
  }
- me = {id: user.id, name: prof.name};
+ me = {id: user.id, name: prof.name, avatar: prof.avatar || LS.get('ss_av_' + user.id, null)};
  await fetchAll();
  subscribe(); pushRefresh();
  if (location.search || location.hash) history.replaceState(history.state, '', location.pathname);
@@ -540,7 +542,7 @@ function renderRivals() {
  renderLab();
  $('pickRival').style.display = 'none';
  $('hello').textContent = `Hi, ${me.name}!`;
- $('profBtn').textContent = (me.name[0] || '?').toUpperCase();
+ $('profBtn').innerHTML = avFace(me.id); $('profBtn').classList.toggle('pic', !!avOf(me.id));
  renderPins(); renderPushNudge();
  const live = rivals.filter(r => r.player_b && !r.practice && !r.blocked_by).concat(rivals.filter(r => r.practice), rivals.filter(r => r.player_b && r.blocked_by)), open = rivals.filter(r => !r.player_b);
  const activeRows = rows.filter(x => (rivals.some(r => r.id === x.rivalry && !r.blocked_by) || houses.some(h => h.id === x.household)) && ['contract','match'].includes(x.data.phase));
@@ -1513,7 +1515,11 @@ const AV_COLORS = ['#2f7f78','#c0582f','#6b57a6','#b8891f','#a8466e','#3d6ea6','
 const avColor = (h, pid) => AV_COLORS[Math.max(0, h.members.indexOf(pid)) % AV_COLORS.length];
 // list icons: a person's initial in their color (avatars will slot in here later)
 const pColor = pid => { if (pid === BOT) return '#4f6382'; let x = 0; for (const c of String(pid)) x = (x * 31 + c.charCodeAt(0)) >>> 0; return AV_COLORS[x % AV_COLORS.length]; };
-const avI = (pid, col) => `<i class="av" style="background:${col || pColor(pid)}">${esc((nm(pid) || '?')[0].toUpperCase())}</i>`;
+const AVATARS = [['tomato','Tomato Juror'],['eggplant','Eggplant Bailiff'],['banana','Banana Judge'],['pepper','Pepper Lawyer'],['carrot','Carrot Reporter'],['broccoli','Broccoli Detective'],['strawberry','Strawberry Foreperson'],['avocado','Avocado Clerk'],['pineapple','Pineapple Sheriff'],['lemon','Lemon Prosecutor'],['onion','Onion Witness'],['potato','Potato Defendant']];
+const avs = {};   // person id -> avatar key
+const avOf = pid => { const k = pid === me?.id ? me.avatar : avs[pid]; return AVATARS.some(a => a[0] === k) ? k : null; };
+const avFace = pid => { const k = avOf(pid); return k ? `<img src="img/av/${k}.webp" alt="">` : esc((nm(pid) || '?')[0].toUpperCase()); };
+const avI = (pid, col) => `<i class="av${avOf(pid) ? ' pic' : ''}" style="background:${col || pColor(pid)}">${avFace(pid)}</i>`;
 const lic = pid => `<span class="lic">${avI(pid)}${pid === BOT ? '<em class="botb">🤖</em>' : ''}</span>`;
 const licHouse = h => { const ms = h.members.filter(m => m !== me.id).slice(0, 3); const more = h.members.length - 1 - ms.length;
  return `<span class="lic stack n${ms.length}">${ms.map(m => avI(m, avColor(h, m))).join('')}${more > 0 ? `<i class="more">+${more}</i>` : ''}</span>`; };
@@ -1582,7 +1588,7 @@ function renderHouse() {
  $('houseLists').innerHTML = `<div class="sec">On the bench${hot.length ? ` <span class="dk">${hot.length} need${hot.length === 1 ? 's' : ''} you</span>` : ''}</div>`
   + (docket.length ? docket.map(x => groupCard(x)).join('') : '<p class="empty">Nothing on the bench.</p>')
   + (done.length ? `<div class="sec">Closed cases</div>` + done.slice(0, 5).map(x => groupCard(x)).join('') : '');
- $('memberList').innerHTML = h.members.map(p => `<div class="mem"><span class="av" style="background:${avColor(h, p)}">${esc(nm(p)[0] || '?')}</span><b>${esc(nm(p))}${p === h.owner ? ' <small style="opacity:.6">(owner)</small>' : ''}</b>${p !== me.id ? `<button class="link" data-ch="${esc(p)}">Challenge 1-on-1</button>` : '<small style="opacity:.6">you</small>'}</div>`).join('');
+ $('memberList').innerHTML = h.members.map(p => `<div class="mem"><span class="av${avOf(p) ? ' pic' : ''}" style="background:${avColor(h, p)}">${avFace(p)}</span><b>${esc(nm(p))}${p === h.owner ? ' <small style="opacity:.6">(owner)</small>' : ''}</b>${p !== me.id ? `<button class="link" data-ch="${esc(p)}">Challenge 1-on-1</button>` : '<small style="opacity:.6">you</small>'}</div>`).join('');
  $('houseInvite').hidden = !!h.practice;
  if (!h.practice) $('houseLink').textContent = houseLink(h.invite_code);
  $('ffaBtn').disabled = h.members.length < 3 && !h.practice;
@@ -1702,7 +1708,7 @@ function drawLineup(d, revealing) {
  $('lineup').innerHTML = d.players.map(p => {
   const played = has(r, p);
   const sc = revealing ? `<span class="sc hidden">–</span>` : `<span class="sc ${played ? 'ok' : 'wait'}">${played ? '✔ played' : '…'}</span>`;
-  return `<div class="tok" data-p="${esc(p)}">${sc}<span class="av" style="background:${avColor(h, p)}">${esc((nm(p)[0] || '?').toUpperCase())}</span><span class="nm">${p === me.id ? 'You' : esc(nm(p))}</span></div>`;
+  return `<div class="tok" data-p="${esc(p)}">${sc}<span class="av${avOf(p) ? ' pic' : ''}" style="background:${avColor(h, p)}">${avFace(p)}</span><span class="nm">${p === me.id ? 'You' : esc(nm(p))}</span></div>`;
  }).join('');
 }
 async function playGroupReveal(d) {
@@ -1807,7 +1813,8 @@ function openProfile() { renderProfile(); go('profile'); }
 $('profBtn').onclick = openProfile;
 $('profBack').onclick = () => { renderRivals(); go('rivals'); };
 function renderProfile() {
- $('profAv').textContent = (me.name[0] || '?').toUpperCase(); $('profName').value = me.name;
+ $('profAv').innerHTML = avFace(me.id); $('profAv').classList.toggle('pic', !!avOf(me.id)); $('profName').value = me.name;
+ renderAvPick();
  sb?.auth.getSession().then(({data}) => { $('profEmail').textContent = data?.session?.user?.email ? 'Signed in as ' + data.session.user.email : ''; });
  const mine = rows.filter(x => !x.data.lab && x.data.phase === 'verdict' && (x.data.players || []).includes(me.id));
  const w = mine.filter(x => x.data.result.wp === me.id).length;
@@ -1819,6 +1826,25 @@ function renderProfile() {
  const dg = LS.get('ss_defgame', 'rps');
  $('setGame').innerHTML = GAMES.map(([k, n]) => `<option value="${k}"${k === dg ? ' selected' : ''}>${n}</option>`).join('');
 }
+/* ---------- avatar picker ---------- */
+function renderAvPick() {
+ const cur = avOf(me.id);
+ $('avGrid').innerHTML = AVATARS.map(([k, n]) => `<button class="avOpt${k === cur ? ' on' : ''}" data-av="${k}" aria-label="${esc(n)}" aria-pressed="${k === cur}"><img src="img/av/${k}.webp" alt=""><span>${esc(n.split(' ').slice(1).join(' '))}</span></button>`).join('');
+ $('avHint').textContent = cur ? AVATARS.find(a => a[0] === cur)[1] : 'Pick who you are in court.';
+}
+$('avGrid').onclick = async e => {
+ const b = e.target.closest('[data-av]'); if (!b) return;
+ const k = b.dataset.av; if (k === me.avatar) return;
+ const prev = me.avatar; me.avatar = k; LS.set('ss_av_' + me.id, k); SFX.knock();
+ renderProfile(); renderRivals();
+ if (!sb) return;
+ const {error} = await sb.from('profiles').update({avatar: k}).eq('id', me.id);
+ if (error) {
+  if (/avatar|column|schema/i.test(error.message)) toast('Saved on this phone. Others will see it once the avatar setup is in Supabase.');
+  else if (isNet(error)) toast("Saved on this phone. It'll sync when you're back online.");
+  else { me.avatar = prev; LS.set('ss_av_' + me.id, prev); renderProfile(); renderRivals(); toast('Could not save: ' + error.message); }
+ }
+};
 /* ---------- push notifications ---------- */
 const pushOK = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
