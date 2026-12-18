@@ -803,3 +803,4 @@ details.card{border-width:1.5px;border-color:#2a3550;box-shadow:none;background:
 .hand.them.cardh.win{animation:win .6s ease-in-out infinite alternate}
 .stkn{font:800 13px system-ui,sans-serif;font-family:inherit;color:var(--ink);background:#151c2b;border:1.5px solid #2a3550;padding:3px 10px;line-height:1.3;white-space:nowrap}
 
+.gico[src*='card-back']{width:auto!important;object-fit:contain}

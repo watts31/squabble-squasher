@@ -44,7 +44,7 @@ const HOW = {rps:'Pick rock, paper or scissors from the tray. Rock beats scissor
  mem:'Tap anywhere to start. Watch the evidence light up, then tap it back in the same order. It grows by one each time.',
  egg:'Pick one egg. Some are worth more points. One might be rotten!',
  card:'Tap anywhere to draw a card. Highest card wins. Aces are high.'};
-const GAME_ART = {card:null, qd:'img/hand-point.webp', rps:'img/hand-fist.webp', bar:'img/target.webp', mem:'img/icon-recall.webp'};
+const GAME_ART = {card:'img/card-back.webp', qd:'img/hand-point.webp', rps:'img/hand-fist.webp', bar:'img/target.webp', mem:'img/icon-recall.webp'};
 const gIcon = k => GAME_ART[k] ? `<img class="gico" src="${GAME_ART[k]}" alt="">` : `<span class="gico e">${GAME_ICON[k] || '🎲'}</span>`;
 const GAME_ICON = {rps:'✊', qd:'👉', bar:'🎯', tap:'👆', mem:'📜', egg:'🥚', card:'🃏'};
 const HIGH_WINS = {tap:1, mem:1, egg:1, card:1};
@@ -1581,6 +1581,7 @@ async function playStackRound(r, d) {
  for (const h of [hy, ht]) { h.className = 'hand stackh' + (h === ht ? ' them' : ''); h.innerHTML = `<img class="pileimg" src="img/stack-1.webp" alt="" style="visibility:hidden"><b class="stkn">${h === hy ? 'You' : esc(nm(other(me.id)))} 0</b>`; }
  say('Show us the evidence…'); SFX.tick(); await wait(700); $('call').innerHTML = '';
  const top = Math.max(mine, theirs), shown = n => Math.min(n, 12);
+ await Promise.race([Promise.all(Array.from({length: Math.min(top, 12)}, (_, i) => FX_IMG[`img/stack-${i + 1}.webp`]?.decode?.().catch(() => {}))), wait(1500)]);   // piles ready before they stack
  for (let k = 1; k <= top; k++) {
   for (const [h, n] of [[hy, mine], [ht, theirs]]) if (k <= n) {
    const im = h.querySelector('.pileimg'); im.src = `img/stack-${Math.min(k, 12)}.webp`; im.style.visibility = 'visible';
@@ -1600,7 +1601,8 @@ async function playStackRound(r, d) {
 }
 /* effect images are loaded and decoded up front, so the poof never shows up late */
 const FX_IMG = {};
-['img/puff.webp', 'img/gavel.webp', 'img/burst.webp', 'img/card-back.webp', 'img/card-face.webp', 'img/dart-red.webp', 'img/dart-blue.webp'].forEach(src => {
+['img/puff.webp', 'img/gavel.webp', 'img/burst.webp', 'img/card-back.webp', 'img/card-face.webp', 'img/dart-red.webp', 'img/dart-blue.webp',
+ ...Array.from({length: 12}, (_, i) => `img/stack-${i + 1}.webp`), 'img/hand-fist.webp', 'img/hand-paper.webp', 'img/hand-scissors.webp', 'img/hand-point.webp'].forEach(src => {
  const im = new Image(); im.src = src; im.decode?.().catch(() => {}); FX_IMG[src] = im; });
 function puffAt(x, y) {
  const sc = $('scene'); sc.querySelectorAll('.puff').forEach(p => p.remove());
