@@ -772,3 +772,11 @@ details.card{border-width:1.5px;border-color:#2a3550;box-shadow:none;background:
 .arena,.lineup{transition:bottom .3s ease}
 .scene.hasTray.trayOff .arena{bottom:7%}
 .scene.hasTray.trayOff .lineup{bottom:7%}
+
+/* waiting on the other player */
+.waitCue{animation:pop .4s cubic-bezier(.3,1.6,.5,1),breathe 2s ease-in-out .4s infinite}
+.vav{position:relative}
+.vav.thinking::after{content:"";position:absolute;right:-8px;top:-6px;width:30px;height:18px;border-radius:10px;background:#fff;border:2px solid var(--line);
+ background-image:radial-gradient(circle,#0e1320 2.6px,transparent 3px),radial-gradient(circle,#0e1320 2.6px,transparent 3px),radial-gradient(circle,#0e1320 2.6px,transparent 3px);
+ background-size:8px 8px;background-repeat:no-repeat;background-position:4px 4px,11px 4px,18px 4px;animation:dots 1.2s steps(1) infinite}
+@keyframes dots{0%{background-position:4px 4px,11px 4px,18px 4px}33%{background-position:4px 1px,11px 4px,18px 4px}66%{background-position:4px 4px,11px 1px,18px 4px}100%{background-position:4px 4px,11px 4px,18px 1px}}

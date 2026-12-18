@@ -1245,6 +1245,12 @@ function resetHands(g = 'rps') {
 }
 const say = t => $('call').innerHTML = `<span>${t}</span>`;
 const YOUR_TURN = {rps: 'Your pick', qd: 'Tap anywhere!', bar: 'Your throw', mem: 'Your turn', card: 'Your draw', tap: 'Your turn', egg: 'Your pick'};
+// big "Waiting on …" in the courtroom, and a thinking bubble on their avatar
+function waitingOn(ps, sub) {
+ const names = ps.length === 1 ? nm(ps[0]) : ps.length === 2 ? `${nm(ps[0])} & ${nm(ps[1])}` : `${ps.length} people`;
+ $('call').innerHTML = `<span class="cue small waitCue">Waiting on ${esc(names)}…<small>${esc(sub)}</small></span>`;
+ $('avThem').classList.add('thinking');
+}
 function vsAvatars(others) {
  $('avYou').innerHTML = avI(me.id);
  $('avThem').className = 'vav' + (others.length > 1 ? ' stack' : '');
@@ -1313,7 +1319,8 @@ async function renderMatch() {
   const v = r.picks[me.id];
   if (g === 'rps') $('hYou').innerHTML = art(v);
   if (g === 'bar') placeDart(v, 'red', '');
-  $('pickMsg').textContent = g === 'rps' ? `You picked ${v}. Waiting on ${nm(o)}…` : `You: ${fmtMove(g, v)}. Waiting on ${nm(o)}…`;
+  $('pickMsg').textContent = g === 'rps' ? 'Your pick is in ✓' : 'Your turn is in ✓';
+  waitingOn([o], g === 'rps' ? `You picked ${v}. Hang tight!` : `You got ${fmtMove(g, v)}. Hang tight!`);
   lockPicks(true); setPanel(g, 'done', fmtMove(g, v));
  } else {
   $('pickMsg').textContent = YOUR_TURN[g] || 'Your turn';
@@ -1791,7 +1798,8 @@ async function renderGroupMatch(row) {
  stopMinigames();
  if (has(r, me.id)) {
   const left = d.players.filter(p => !has(r, p));
-  $('pickMsg').textContent = `You: ${fmtMove(g, r.picks[me.id])}. Waiting on ${left.map(nm).join(', ')}. Scores stay secret till everyone plays.`;
+  $('pickMsg').textContent = `You: ${fmtMove(g, r.picks[me.id])}. Scores stay secret till everyone plays.`;
+  waitingOn(left, `You got ${fmtMove(g, r.picks[me.id])}. Hang tight!`);
   setPanel(g, 'done', fmtMove(g, r.picks[me.id]));
  } else {
   $('pickMsg').textContent = YOUR_TURN[g] || 'Your turn';
