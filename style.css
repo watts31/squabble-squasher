@@ -542,3 +542,5 @@ button img,button svg,.item svg{pointer-events:none}
 /* thin navy outline around the illustrated hands so they separate from the courtroom */
 .hand .himg{filter:drop-shadow(2.5px 0 0 #0e1320) drop-shadow(-2.5px 0 0 #0e1320) drop-shadow(0 2.5px 0 #0e1320) drop-shadow(0 -2.5px 0 #0e1320)}
 .pick i img{filter:drop-shadow(1.2px 0 0 #0e1320) drop-shadow(-1.2px 0 0 #0e1320) drop-shadow(0 1.2px 0 #0e1320) drop-shadow(0 -1.2px 0 #0e1320)}
+.puff{filter:drop-shadow(2.5px 0 0 #0e1320) drop-shadow(-2.5px 0 0 #0e1320) drop-shadow(0 2.5px 0 #0e1320) drop-shadow(0 -2.5px 0 #0e1320)}
+.gavelFx{filter:drop-shadow(2.5px 0 0 #0e1320) drop-shadow(-2.5px 0 0 #0e1320) drop-shadow(0 2.5px 0 #0e1320) drop-shadow(0 -2.5px 0 #0e1320) drop-shadow(0 4px 4px rgba(0,0,0,.35))}
