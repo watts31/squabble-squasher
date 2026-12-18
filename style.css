@@ -544,3 +544,25 @@ button img,button svg,.item svg{pointer-events:none}
 .pick i img{filter:drop-shadow(1.2px 0 0 #0e1320) drop-shadow(-1.2px 0 0 #0e1320) drop-shadow(0 1.2px 0 #0e1320) drop-shadow(0 -1.2px 0 #0e1320)}
 .puff{filter:drop-shadow(2.5px 0 0 #0e1320) drop-shadow(-2.5px 0 0 #0e1320) drop-shadow(0 2.5px 0 #0e1320) drop-shadow(0 -2.5px 0 #0e1320)}
 .gavelFx{filter:drop-shadow(2.5px 0 0 #0e1320) drop-shadow(-2.5px 0 0 #0e1320) drop-shadow(0 2.5px 0 #0e1320) drop-shadow(0 -2.5px 0 #0e1320) drop-shadow(0 4px 4px rgba(0,0,0,.35))}
+
+/* list icons: initials now, avatars later */
+.lic{flex:none;position:relative;width:46px;height:46px}
+.lic .av{position:absolute;inset:2px;border-radius:50%;display:grid;place-items:center;color:#fff;font-family:"Lilita One",sans-serif;font-size:21px;font-style:normal;border:2.5px solid var(--line);box-shadow:0 2px 0 var(--line)}
+.lic .av.wait{background:var(--soft);color:var(--muted)}
+.lic .botb{position:absolute;right:-6px;bottom:-5px;font-size:17px;font-style:normal;line-height:1;filter:drop-shadow(0 1px 0 var(--line))}
+.lic.stack .av,.lic.stack .more{inset:auto;width:30px;height:30px;font-size:14px;border-width:2px}
+.lic.stack .more{position:absolute;border-radius:50%;display:grid;place-items:center;background:var(--soft);color:var(--ink);font-family:"Lilita One",sans-serif;font-style:normal;font-size:12px;border:2px solid var(--line)}
+.lic.stack.n1 .av{inset:5px;width:auto;height:auto;font-size:19px}
+.lic.stack.n2 .av:nth-child(1){left:0;top:2px}.lic.stack.n2 .av:nth-child(2){right:0;bottom:2px}
+.lic.stack.n3 .av:nth-child(1){left:0;top:0}.lic.stack.n3 .av:nth-child(2){right:0;top:4px}.lic.stack.n3 .av:nth-child(3){left:8px;bottom:0}
+.lic.stack .more{right:-6px;bottom:-4px;width:22px;height:22px}
+/* pinned stake "waiting to confirm": same sticky note, green edge instead of mint fill */
+.pin.claimed{background:var(--goldl);border-color:var(--ok);box-shadow:0 4px 0 var(--ok)}
+/* court icon: overlapping row of members */
+.lic.stack{width:62px}
+.lic.stack .av{top:9px;bottom:auto;right:auto;width:28px;height:28px;font-size:14px}
+.lic.stack.n2 .av:nth-child(1),.lic.stack.n3 .av:nth-child(1){left:0;top:9px}
+.lic.stack.n2 .av:nth-child(2),.lic.stack.n3 .av:nth-child(2){left:17px;right:auto;top:9px;bottom:auto}
+.lic.stack.n3 .av:nth-child(3){left:34px;top:9px;bottom:auto}
+.lic.stack.n1 .av{left:7px;top:2px;width:42px;height:42px;font-size:19px}
+.lic.stack .more{right:-4px;bottom:-2px}

@@ -481,10 +481,10 @@ function renderRivals() {
   const list = rows.filter(x => x.rivalry === r.id), sts = list.map(x => statusOf(x.data, r.id));
   const hot = sts.filter(s => s.hot).length, wins = list.filter(x => x.data.phase === 'verdict' && x.data.result.wp === me.id).length, losses = list.filter(x => x.data.phase === 'verdict' && x.data.result.wp !== me.id).length;
   const s2 = rivalStats(r.id), fire = s2 && s2.streak >= 2 ? ` · 🔥${s2.streakWho === me.id ? 'You' : esc(nm(s2.streakWho))} ×${s2.streak}` : '';
-  if (r.blocked_by) return `<button class="item blocked" data-r="${r.id}"><i class="sw court"></i><div><b>You v. ${esc(nm(otherOf(r)))}</b><span>${r.blocked_by === me.id ? 'Blocked by you' : 'Docket closed'} · Record ${wins}–${losses}</span></div></button>`;
-  return `<button class="item${hot ? ' hot' : ''}" data-r="${r.id}"><i class="sw court"></i><div><b>You v. ${esc(nm(otherOf(r)))}${r.practice ? ' <small style="opacity:.7">(bot)</small>' : ''}</b><span>${hot ? `${hot} need${hot === 1 ? 's' : ''} you · ` : ''}Record ${wins}–${losses}${fire}</span></div></button>`;
+  if (r.blocked_by) return `<button class="item blocked" data-r="${r.id}">${lic(otherOf(r))}<div><b>You v. ${esc(nm(otherOf(r)))}</b><span>${r.blocked_by === me.id ? 'Blocked by you' : 'Docket closed'} · Record ${wins}–${losses}</span></div></button>`;
+  return `<button class="item${hot ? ' hot' : ''}" data-r="${r.id}">${lic(otherOf(r))}<div><b>You v. ${esc(nm(otherOf(r)))}${r.practice ? ' <small style="opacity:.7">(bot)</small>' : ''}</b><span>${hot ? `${hot} need${hot === 1 ? 's' : ''} you · ` : ''}Record ${wins}–${losses}${fire}</span></div></button>`;
  };
- const pend = r => `<div class="item" style="cursor:default"><i class="sw ring"></i><div style="flex:1"><b>Invite waiting</b><span>Code ${esc(r.invite_code)} · not accepted yet</span><div style="display:flex;gap:6px;margin-top:6px"><button class="link" data-copy="${esc(r.invite_code)}" style="padding:0">Copy link</button><button class="link" data-cancel="${r.id}" style="padding:0">Cancel</button></div></div></div>`;
+ const pend = r => `<div class="item" style="cursor:default"><span class="lic"><i class="av wait">?</i></span><div style="flex:1"><b>Invite waiting</b><span>Code ${esc(r.invite_code)} · not accepted yet</span><div style="display:flex;gap:6px;margin-top:6px"><button class="link" data-copy="${esc(r.invite_code)}" style="padding:0">Copy link</button><button class="link" data-cancel="${r.id}" style="padding:0">Cancel</button></div></div></div>`;
  $('rivalList').innerHTML = live.map(card).join('') + open.map(pend).join('');
  $('inviteBtn').textContent = live.filter(r => !r.blocked_by).length > 1 ? 'Invite someone else' : 'Invite someone to squabble';
  renderHouseList();
@@ -500,7 +500,7 @@ $('startBtn').onclick = () => {
  const opts = rivals.filter(r => r.player_b && !r.practice && !r.blocked_by).concat(rivals.filter(r => r.practice)), live = opts.filter(r => !r.practice);
  if (opts.length === 1) return startWith(opts[0].id);
  const box = $('pickRival');
- box.innerHTML = `<p class="pickh">Squabble with who?</p>` + opts.map(r => `<button class="item" data-start="${r.id}"><i class="sw ${r.practice ? 'ring' : 'court'}"></i><div><b>${r.practice ? 'Practice v. ' + esc(BOT_NAME) : 'You v. ' + esc(nm(otherOf(r)))}</b><span>${r.practice ? 'Just for fun, stays on this phone' : 'Your docket'}</span></div></button>`).join('')
+ box.innerHTML = `<p class="pickh">Squabble with who?</p>` + opts.map(r => `<button class="item" data-start="${r.id}">${lic(otherOf(r))}<div><b>${r.practice ? 'Practice v. ' + esc(BOT_NAME) : 'You v. ' + esc(nm(otherOf(r)))}</b><span>${r.practice ? 'Just for fun, stays on this phone' : 'Your docket'}</span></div></button>`).join('')
   + (live.length ? '' : '<p class="note" style="text-align:left">Invite someone below to open a real docket.</p>');
  box.style.display = 'block';
 };
@@ -1347,6 +1347,12 @@ $('barBtn').addEventListener('pointerdown', e => {
 /* ================= households & group cases ================= */
 const AV_COLORS = ['#2f7f78','#c0582f','#6b57a6','#b8891f','#a8466e','#3d6ea6','#4f8a3f','#7a5536'];
 const avColor = (h, pid) => AV_COLORS[Math.max(0, h.members.indexOf(pid)) % AV_COLORS.length];
+// list icons: a person's initial in their color (avatars will slot in here later)
+const pColor = pid => { if (pid === BOT) return '#4f6382'; let x = 0; for (const c of String(pid)) x = (x * 31 + c.charCodeAt(0)) >>> 0; return AV_COLORS[x % AV_COLORS.length]; };
+const avI = (pid, col) => `<i class="av" style="background:${col || pColor(pid)}">${esc((nm(pid) || '?')[0].toUpperCase())}</i>`;
+const lic = pid => `<span class="lic">${avI(pid)}${pid === BOT ? '<em class="botb">🤖</em>' : ''}</span>`;
+const licHouse = h => { const ms = h.members.filter(m => m !== me.id).slice(0, 3); const more = h.members.length - 1 - ms.length;
+ return `<span class="lic stack n${ms.length}">${ms.map(m => avI(m, avColor(h, m))).join('')}${more > 0 ? `<i class="more">+${more}</i>` : ''}</span>`; };
 const houseRows = hid => rows.filter(r => r.household === hid);
 const houseLink = code => location.origin + location.pathname + '?house=' + code;
 
@@ -1369,7 +1375,7 @@ function renderHouseList() {
  $('houseList').innerHTML = houses.map(h => {
   const st = houseStats(h), titles = houseTitles(h, st), champ = h.members.find(p => (titles[p] || []).includes('Chief Justice'));
   const hot = houseRows(h.id).filter(x => statusOf(x.data).hot).length;
-  return `<button class="item${hot ? ' hot' : ''}" data-h="${esc(h.id)}"><i class="sw ring"></i><div><b>${esc(h.name)}${h.practice ? ' <small style="opacity:.7">(bots)</small>' : ''}</b><span>${h.members.length} members${hot ? ` · ${hot} need${hot === 1 ? 's' : ''} you` : ''}${champ ? ` · 👑 ${esc(nm(champ))}` : ''}</span></div></button>`;
+  return `<button class="item${hot ? ' hot' : ''}" data-h="${esc(h.id)}">${licHouse(h)}<div><b>${esc(h.name)}${h.practice ? ' <small style="opacity:.7">(bots)</small>' : ''}</b><span>${h.members.length} members${hot ? ` · ${hot} need${hot === 1 ? 's' : ''} you` : ''}${champ ? ` · 👑 ${esc(nm(champ))}` : ''}</span></div></button>`;
  }).join('');
 }
 $('houseList').onclick = e => { const b = e.target.closest('[data-h]'); if (b) openHouse(b.dataset.h); };
