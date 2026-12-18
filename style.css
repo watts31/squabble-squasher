@@ -607,3 +607,10 @@ button img,button svg,.item svg{pointer-events:none}
 @keyframes stackWin{from{transform:translateY(0)}to{transform:translateY(-8px) scale(1.04)}}
 .pads button{filter:brightness(.8) saturate(.95)}
 .pads:not(.off) button{filter:brightness(.95)}
+
+/* Recall: real case-file piles */
+.pileimg{display:block;width:clamp(92px,28vw,124px);height:auto;pointer-events:none;filter:drop-shadow(2px 0 0 #0e1320) drop-shadow(-2px 0 0 #0e1320) drop-shadow(0 2px 0 #0e1320) drop-shadow(0 -2px 0 #0e1320)}
+.hand.them .pileimg{transform:scaleX(-1)}
+.hand.stackh.them .pileimg{transform:none}
+.pileimg.grow{animation:pileGrow .16s ease-out}
+@keyframes pileGrow{0%{transform:translateY(-5px) scaleY(1.04)}100%{transform:none}}

@@ -1133,7 +1133,7 @@ function finish(d) {
 /* ---------- match ---------- */
 const pips = n => [0, 1].map(i => `<i class="pip${i < n ? ' on' : ''}"></i>`).join('');
 function resetHands(g = 'rps') {
- ['hYou','hThem'].forEach(i => { $(i).className = 'hand ' + (i === 'hYou' ? 'you' : 'them') + (g === 'rps' ? ' art' : ''); if (g === 'rps') $(i).innerHTML = art('fist'); else $(i).textContent = GAME_ICON[g] || '✊'; });
+ ['hYou','hThem'].forEach(i => { $(i).className = 'hand ' + (i === 'hYou' ? 'you' : 'them') + (g === 'rps' || g === 'mem' ? ' art' : ''); if (g === 'rps') $(i).innerHTML = art('fist'); else if (g === 'mem') $(i).innerHTML = '<img class="pileimg" src="img/stack-1.webp" alt="">'; else $(i).textContent = GAME_ICON[g] || '✊'; });
  const gv = $('gavelFx'); gv.className = 'gavelFx'; $('impact').className = 'impact'; $('call').innerHTML = '';
 }
 const say = t => $('call').innerHTML = `<span>${t}</span>`;
@@ -1403,12 +1403,13 @@ async function playStackRound(r, d) {
  const o = other(me.id), mine = r.picks[me.id], theirs = r.picks[o];
  resetHands('mem');
  const hy = $('hYou'), ht = $('hThem');
- for (const h of [hy, ht]) { h.className = 'hand stackh' + (h === ht ? ' them' : ''); h.innerHTML = '<div class="stk"></div><b class="stkn">0</b>'; }
+ for (const h of [hy, ht]) { h.className = 'hand stackh' + (h === ht ? ' them' : ''); h.innerHTML = '<img class="pileimg" src="img/stack-1.webp" alt="" style="visibility:hidden"><b class="stkn">0</b>'; }
  say('Show us the evidence…'); SFX.tick(); await wait(700); $('call').innerHTML = '';
  const top = Math.max(mine, theirs), shown = n => Math.min(n, 12);
  for (let k = 1; k <= top; k++) {
   for (const [h, n] of [[hy, mine], [ht, theirs]]) if (k <= n) {
-   if (k <= 12) { const c = document.createElement('i'); c.className = 'cfile'; c.style.setProperty('--rot', ((k * 37 % 11) - 5) + 'deg'); h.firstChild.appendChild(c); }
+   const im = h.querySelector('.pileimg'); im.src = `img/stack-${Math.min(k, 12)}.webp`; im.style.visibility = 'visible';
+   im.classList.remove('grow'); void im.offsetWidth; im.classList.add('grow');
    h.querySelector('.stkn').textContent = k;
   }
   SFX.note(300 + Math.min(k, 14) * 28); await wait(k < 6 ? 190 : 120);
