@@ -16,10 +16,10 @@ const STAKES = [
  ['veto','Winner gets a veto','Loser offers 3 options, winner chooses or vetoes.'],
  ['custom','Custom terms','Write your own stakes.']];
 const GAMES = [['rps','Rock Paper Scissors','Best of 3, dramatic reveal',1],['qd','Quick Draw','Wait for DRAW!, then tap. Fastest wins',1],['bar','Bullseye','Throw a dart. Closest to the bullseye wins',1],
- ['tap','Tap Frenzy','Most taps in 10 seconds',1],['mem','Memory Flash','Repeat the color pattern. Longest wins',1],['egg','Rotten Egg','Pick an egg. Most points wins, rotten scores 0',1],['card','High Card','Draw a card. Highest wins',1]];
+ ['tap','Tap Frenzy','Most taps in 10 seconds',1],['mem','Recall','Repeat the evidence pattern. Longest wins',1],['egg','Rotten Egg','Pick an egg. Most points wins, rotten scores 0',1],['card','High Card','Draw a card. Highest wins',1]];
 const HOW = {rps:'Make your pick.', qd:'Tap to start, wait for DRAW!, then tap as fast as you can. Tapping early is a foul.', bar:'Tap Aim, then tap Throw when the crosshair is over the bullseye. It keeps moving, so time it!',
- tap:'Tap Start, then tap the button as many times as you can in 10 seconds.', mem:'Watch the pads light up, then repeat the pattern. It grows by one each time.', egg:'Pick one egg. Some are worth more points. One might be rotten!', card:'Draw one card. Highest card wins. Aces are high.'};
-const GAME_ICON = {rps:'✊', qd:'👉', bar:'🎯', tap:'👆', mem:'🧠', egg:'🥚', card:'🃏'};
+ tap:'Tap Start, then tap the button as many times as you can in 10 seconds.', mem:'Watch the evidence light up, then tap it back in the same order. It grows by one each time.', egg:'Pick one egg. Some are worth more points. One might be rotten!', card:'Draw one card. Highest card wins. Aces are high.'};
+const GAME_ICON = {rps:'✊', qd:'👉', bar:'🎯', tap:'👆', mem:'📜', egg:'🥚', card:'🃏'};
 const HIGH_WINS = {tap:1, mem:1, egg:1, card:1};
 const CARD = v => (['','','2','3','4','5','6','7','8','9','10','J','Q','K','A'][v] || v) + (v % 2 ? '♥' : '♠');
 const PANEL = {rps:'pickRowWrap', qd:'qdPanel', bar:'barPanel', tap:'tapPanel', mem:'memPanel', egg:'eggPanel', card:'cardPanel'};
@@ -36,7 +36,7 @@ function dartPos(v, seed) {
  return {dist, ang, fx: BULL.x + Math.cos(ang) * (dist / 50) * BULL.r, fy: BULL.y + Math.sin(ang) * (dist / 50) * BULL.r};
 }
 function fmtMove(g, v) { if (g === 'qd') return v >= FOUL ? 'Foul!' : (v / 1000).toFixed(3) + 's'; if (g === 'bar') return (Math.floor(v * 10 + 1e-6) / 10).toFixed(1) + ' off';
- if (g === 'tap') return v + ' taps'; if (g === 'mem') return v + ' long'; if (g === 'egg') return v === 0 ? 'Rotten!' : v + ' pts'; if (g === 'card') return CARD(v); return v; }
+ if (g === 'tap') return v + ' taps'; if (g === 'mem') return v + ' piece' + (v === 1 ? '' : 's'); if (g === 'egg') return v === 0 ? 'Rotten!' : v + ' pts'; if (g === 'card') return CARD(v); return v; }
 const better = (g, a, b) => HIGH_WINS[g] ? a > b : a < b;
 function roundWinner(d, r) { const [a, b] = d.players, va = r.picks[a], vb = r.picks[b];
  if (va == null || vb == null || va === vb) return null;
@@ -845,7 +845,7 @@ function statsHTML(st) {
   return `<tr><td>${label}</td>${v.map((x, i) => `<td${i === best ? ' class="best"' : ''}>${x}</td>`).join('')}</tr>`; };
  return `<div class="sec">Head to head</div><table class="h2h"><thead><tr><th>${st.total} case${st.total === 1 ? '' : 's'} settled</th><th>${esc(nm(me.id))}</th><th>${esc(nm(st.op))}</th></tr></thead><tbody>
   ${row('Wins', p => st.wins[p])}${row('Win rate', pct, false)}${row('Best streak', p => st.best[p])}${row('Flawless (2–0)', p => st.flawless[p])}
-  ${row('Comebacks', p => st.comebacks[p])}${row('Appeals won', p => `${st.apWon[p]} of ${st.apFiled[p]}`, false)}${row('Favorite throw', fav, false)}${(st.fast[me.id] != null || st.fast[st.op] != null) ? row('Fastest draw', p => st.fast[p] == null ? '–' : fmtMove('qd', st.fast[p]), false) : ''}${(st.aim[me.id] != null || st.aim[st.op] != null) ? row('Closest to bullseye', p => st.aim[p] == null ? '–' : fmtMove('bar', st.aim[p]), false) : ''}${(st.taps[me.id] != null || st.taps[st.op] != null) ? row('Most taps', p => st.taps[p] ?? 0) : ''}${(st.memo[me.id] != null || st.memo[st.op] != null) ? row('Longest memory', p => st.memo[p] ?? 0) : ''}</tbody></table>`;
+  ${row('Comebacks', p => st.comebacks[p])}${row('Appeals won', p => `${st.apWon[p]} of ${st.apFiled[p]}`, false)}${row('Favorite throw', fav, false)}${(st.fast[me.id] != null || st.fast[st.op] != null) ? row('Fastest draw', p => st.fast[p] == null ? '–' : fmtMove('qd', st.fast[p]), false) : ''}${(st.aim[me.id] != null || st.aim[st.op] != null) ? row('Closest to bullseye', p => st.aim[p] == null ? '–' : fmtMove('bar', st.aim[p]), false) : ''}${(st.taps[me.id] != null || st.taps[st.op] != null) ? row('Most taps', p => st.taps[p] ?? 0) : ''}${(st.memo[me.id] != null || st.memo[st.op] != null) ? row('Longest recall', p => st.memo[p] ?? 0) : ''}</tbody></table>`;
 }
 function bragFor(d, rid) {
  const st = rivalStats(rid); if (!st) return {html: '', text: ''};
@@ -1185,6 +1185,7 @@ async function renderMatch() {
 async function playRound(r, d) {
  const g = d.game || 'rps';
  if (g === 'bar') return playDartRound(r, d);
+ if (g === 'mem') return playStackRound(r, d);
  if (g !== 'rps') return playScoreRound(r, d, g);
  const o = other(me.id), mine = r.picks[me.id], theirs = r.picks[o];
  resetHands();
@@ -1306,7 +1307,7 @@ $('memBtn').onclick = () => { if ($('memBtn').disabled || animating || mem.state
 $('pads').addEventListener('pointerdown', e => {
  const b = e.target.closest('button'); if (!b || mem.state !== 'input') return; e.preventDefault();
  const i = +b.dataset.i; memFlash(i, 200);
- if (i !== mem.seq[mem.i]) { mem.state = 'done'; $('pads').classList.add('off'); SFX.boing(); $('memBtn').textContent = `Missed! Best: ${mem.best} long`; submitMove(mem.best); return; }
+ if (i !== mem.seq[mem.i]) { mem.state = 'done'; $('pads').classList.add('off'); SFX.boing(); $('memBtn').textContent = `Missed! You got ${mem.best} piece${mem.best === 1 ? '' : 's'}`; submitMove(mem.best); return; }
  mem.i++;
  if (mem.i === mem.seq.length) { mem.best = mem.seq.length; $('pads').classList.add('off'); SFX.tick(); mem.timers.push(setTimeout(memPlay, 600)); }
 });
@@ -1395,6 +1396,30 @@ async function playDartRound(r, d) {
  const iWin = w === me.id, loser = iWin ? dt : dm;
  await gavelAt(loser);
  $('pickMsg').textContent = iWin ? `${fmtMove('bar', mine)} beats ${fmtMove('bar', theirs)}. You were closer! Point to you.` : `${fmtMove('bar', theirs)} beats ${fmtMove('bar', mine)}. ${nm(o)} was closer.`;
+ await wait(700);
+}
+/* Recall reveal: each side's case files stack up one by one; the shorter stack gets gaveled */
+async function playStackRound(r, d) {
+ const o = other(me.id), mine = r.picks[me.id], theirs = r.picks[o];
+ resetHands('mem');
+ const hy = $('hYou'), ht = $('hThem');
+ for (const h of [hy, ht]) { h.className = 'hand stackh' + (h === ht ? ' them' : ''); h.innerHTML = '<div class="stk"></div><b class="stkn">0</b>'; }
+ say('Show us the evidence…'); SFX.tick(); await wait(700); $('call').innerHTML = '';
+ const top = Math.max(mine, theirs), shown = n => Math.min(n, 12);
+ for (let k = 1; k <= top; k++) {
+  for (const [h, n] of [[hy, mine], [ht, theirs]]) if (k <= n) {
+   if (k <= 12) { const c = document.createElement('i'); c.className = 'cfile'; c.style.setProperty('--rot', ((k * 37 % 11) - 5) + 'deg'); h.firstChild.appendChild(c); }
+   h.querySelector('.stkn').textContent = k;
+  }
+  SFX.note(300 + Math.min(k, 14) * 28); await wait(k < 6 ? 190 : 120);
+ }
+ await wait(500);
+ const w = roundWinner(d, r);
+ if (!w) { say('Tie!'); SFX.boing(); $('pickMsg').textContent = `Both recalled ${fmtMove('mem', mine)}. Tie!`; await wait(900); return; }
+ const iWin = w === me.id, [wH, lH, side] = iWin ? [hy, ht, 'right'] : [ht, hy, 'left'];
+ await gavelSwing(side, lH);
+ wH.classList.add('win');
+ $('pickMsg').textContent = iWin ? `${fmtMove('mem', mine)} beats ${fmtMove('mem', theirs)}. Sharp memory! Point to you.` : `${fmtMove('mem', theirs)} beats ${fmtMove('mem', mine)}. ${nm(o)} remembered more.`;
  await wait(700);
 }
 function puffAt(x, y) {

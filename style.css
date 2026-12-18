@@ -582,3 +582,28 @@ button img,button svg,.item svg{pointer-events:none}
 .dartFx.gone,.dtag.gone{opacity:0;transform:scale(.4)}
 .dtag{position:absolute;z-index:4;white-space:nowrap;font-family:"Lilita One",sans-serif;font-size:14px;padding:2px 8px;border-radius:999px;border:2px solid #0e1320;color:#fff;transform:translate(0,-50%);animation:pop .25s ease-out both;transition:opacity .08s linear .55s}
 .dtag.red{background:var(--red)}.dtag.blue{background:#3d5a99}
+
+/* Recall: evidence pads */
+.pads button{position:relative;display:grid;place-items:center;opacity:1!important;filter:brightness(.62) saturate(.85);transition:filter .08s,transform .08s,box-shadow .08s}
+.pads button:nth-child(1){background:var(--gold)!important}.pads button:nth-child(2){background:var(--p1)!important}
+.pads button:nth-child(3){background:#6b57a6!important}.pads button:nth-child(4){background:var(--red)!important}
+.pads button img{height:46px;width:auto;pointer-events:none;filter:drop-shadow(1.5px 0 0 #0e1320) drop-shadow(-1.5px 0 0 #0e1320) drop-shadow(0 1.5px 0 #0e1320) drop-shadow(0 -1.5px 0 #0e1320)}
+.pads button.lit{filter:brightness(1.18) saturate(1.1);transform:scale(1.04);box-shadow:0 5px 0 var(--line),0 0 22px 4px rgba(255,236,170,.55)}
+.pads button.lit img{animation:evBounce .32s ease-out}
+@keyframes evBounce{0%{transform:scale(1)}40%{transform:scale(1.22) translateY(-4px)}100%{transform:scale(1)}}
+.pads:not(.off) button{filter:brightness(.85) saturate(.95)}
+.pads:not(.off) button:active{filter:brightness(1.15)}
+/* Recall reveal: stacks of case files */
+.hand.stackh{font-size:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:96px;transform:none}
+.hand.stackh.them{transform:none}
+.hand.stackh.them.poofed{transform:scale(.55)!important}
+.stk{display:flex;flex-direction:column-reverse;align-items:center;min-height:20px}
+.cfile{display:block;width:84px;height:13px;margin-top:-3px;background:#f2dfb0;border:2.5px solid #0e1320;border-radius:3px 3px 4px 4px;transform:rotate(var(--rot));position:relative;animation:cfIn .18s ease-out both;box-shadow:inset 0 -3px 0 #d9bf83}
+.cfile::before{content:"";position:absolute;left:10px;top:-6px;width:22px;height:6px;background:#f2dfb0;border:2.5px solid #0e1320;border-bottom:0;border-radius:3px 3px 0 0}
+.cfile:nth-child(3n+2){background:#e8d29c}.cfile:nth-child(4n){background:#d65a4a;box-shadow:inset 0 -3px 0 #a8362a}
+@keyframes cfIn{from{transform:translateY(-26px) rotate(var(--rot));opacity:0}}
+.stkn{display:block;margin-top:6px;font:400 22px "Lilita One",sans-serif;color:#fff;background:#0e1320;border-radius:999px;padding:0 12px;line-height:1.5}
+.hand.stackh.win,.hand.stackh.them.win{animation:stackWin .6s ease-in-out infinite alternate}
+@keyframes stackWin{from{transform:translateY(0)}to{transform:translateY(-8px) scale(1.04)}}
+.pads button{filter:brightness(.8) saturate(.95)}
+.pads:not(.off) button{filter:brightness(.95)}
