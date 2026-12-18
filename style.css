@@ -181,7 +181,7 @@ input[type=text]{width:100%;min-height:50px;padding:10px 14px;font:16px Nunito,s
 
 /* main page */
 .mhdr{display:flex;align-items:center;gap:12px;margin:4px 0 14px}
-.mhdr img{width:56px;height:56px;border-radius:14px;border:3px solid var(--line);box-shadow:0 4px 0 var(--line)}
+.mhdr > img{width:56px;height:56px;border-radius:14px;border:3px solid var(--line);box-shadow:0 4px 0 var(--line)}
 .mhdr h1{font-size:26px;color:var(--red);-webkit-text-stroke:1.5px var(--line);paint-order:stroke fill}
 .mhdr p{margin:2px 0 0;font-weight:800;opacity:.85}
 .hero{display:flex;align-items:center;gap:12px;background:var(--card);color:var(--ink);border:3px solid var(--line);border-radius:20px;padding:12px 14px;margin-bottom:14px;box-shadow:0 5px 0 var(--line)}
