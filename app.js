@@ -37,9 +37,14 @@ const GAMES = [['rps','Rock Paper Scissors','Best of 3, dramatic reveal',1],['qd
 const RETIRED = ['egg', 'tap'];   // hidden for now; kept so old cases still open
 const LIVE_GAMES = GAMES.filter(g => !RETIRED.includes(g[0]));
 const defGame = () => { const g = LS.get('ss_defgame', 'rps'); return RETIRED.includes(g) ? 'rps' : g; };
-const HOW = {rps:'Make your pick.', qd:'Tap anywhere to begin. When the judge asks “Any objections?”, tap anywhere as fast as you can. Too early and you’re overruled.', bar:'Tap Aim, then tap Throw when the crosshair is over the bullseye. It keeps moving, so time it!',
- tap:'Tap Start, then tap the button as many times as you can in 10 seconds.', mem:'Watch the evidence light up, then tap it back in the same order. It grows by one each time.', egg:'Pick one egg. Some are worth more points. One might be rotten!', card:'Draw one card. Highest card wins. Aces are high.'};
-const GAME_ART = {qd:'img/hand-point.webp', rps:'img/hand-fist.webp', bar:'img/target.webp', mem:'img/icon-recall.webp'};
+const HOW = {rps:'Pick rock, paper or scissors from the tray. Rock beats scissors, scissors beat paper, paper beats rock.',
+ qd:'Tap anywhere to begin. When the judge asks “Any objections?”, tap anywhere as fast as you can. Too early and you’re overruled.',
+ bar:'Tap anywhere to start the crosshair, then tap again to throw. It keeps moving, so time it! Closest to the bullseye wins.',
+ tap:'Tap Start, then tap the button as many times as you can in 10 seconds.',
+ mem:'Tap anywhere to start. Watch the evidence light up, then tap it back in the same order. It grows by one each time.',
+ egg:'Pick one egg. Some are worth more points. One might be rotten!',
+ card:'Tap anywhere to draw a card. Highest card wins. Aces are high.'};
+const GAME_ART = {card:null, qd:'img/hand-point.webp', rps:'img/hand-fist.webp', bar:'img/target.webp', mem:'img/icon-recall.webp'};
 const gIcon = k => GAME_ART[k] ? `<img class="gico" src="${GAME_ART[k]}" alt="">` : `<span class="gico e">${GAME_ICON[k] || '🎲'}</span>`;
 const GAME_ICON = {rps:'✊', qd:'👉', bar:'🎯', tap:'👆', mem:'📜', egg:'🥚', card:'🃏'};
 const HIGH_WINS = {tap:1, mem:1, egg:1, card:1};
@@ -767,7 +772,7 @@ function startLab(g) {
 function openSquabble(id) {
  cur = id; const r = get(id); if (!r) return toHome();
  curRiv = r.rivalry; curHouse = r.household || null;
- $('mBack').textContent = r.data.lab ? 'Back to game lab' : 'Back to squabbles';
+ $('mBack').setAttribute('aria-label', r.data.lab ? 'Back to game lab' : 'Back to squabbles');
  if (r.data.ffa) return openGroupCase(r);
  const d = r.data;
  pending = null;
@@ -1239,6 +1244,28 @@ function resetHands(g = 'rps') {
  const gv = $('gavelFx'); gv.className = 'gavelFx'; $('impact').className = 'impact'; $('call').innerHTML = '';
 }
 const say = t => $('call').innerHTML = `<span>${t}</span>`;
+const YOUR_TURN = {rps: 'Your pick', qd: 'Tap anywhere!', bar: 'Your throw', mem: 'Your turn', card: 'Your draw', tap: 'Your turn', egg: 'Your pick'};
+function vsAvatars(others) {
+ $('avYou').innerHTML = avI(me.id);
+ $('avThem').className = 'vav' + (others.length > 1 ? ' stack' : '');
+ $('avThem').innerHTML = others.slice(0, 3).map(p => avI(p)).join('');
+}
+// how-to-play card at the start of a match (once per match)
+function showHow(g, key, rule) {
+ if (LS.get(key, false)) return;
+ $('howArt').innerHTML = gIcon(g); $('howName').textContent = gameName(g); $('howText').textContent = HOW[g] || ''; $('howRule').textContent = rule;
+ $('howPop').hidden = false; $('howPop').dataset.key = key; $('scene').classList.add('howing');
+}
+$('howGo').onclick = () => { LS.set($('howPop').dataset.key, true); $('howPop').hidden = true; $('scene').classList.remove('howing'); SFX.tick(); };
+// the hint line at the bottom of the courtroom follows the hidden game buttons
+const HINT = {'Aim': 'Tap anywhere to aim', 'THROW!': 'Tap anywhere to throw!', 'Start': 'Tap anywhere to start', 'Draw a card': 'Tap anywhere to draw'};
+function syncHint() {
+ const g = activeGame(), el = $('hint'); let t = '';
+ if (g === 'bar') t = $('barBtn').textContent; else if (g === 'mem') t = $('memBtn').textContent; else if (g === 'card') t = $('cardLbl').textContent;
+ t = HINT[t] || t.replace(/^Watch… \((\d+)\)$/, 'Watch closely…').replace(/^Your turn \((\d+)\)$/, 'Your turn: tap the evidence ($1)');
+ el.textContent = t; el.classList.toggle('go', /^Tap anywhere|Your turn/.test(t));
+}
+['barBtn', 'memBtn', 'cardLbl', 'qdPanel', 'barPanel', 'memPanel', 'cardPanel'].forEach(id => new MutationObserver(syncHint).observe($(id), {childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'disabled']}));
 /* Objection!: the judge's cue, and the comic burst */
 function judgeCue() { $('call').innerHTML = '<span class="cue go">ANY<br>OBJECTIONS?</span>'; const j = document.querySelector('#scene .jimg, #scene .judge'); if (j) { j.classList.remove('bang'); void j.offsetWidth; j.classList.add('bang'); } }
 function objPop(text, side, stamp) {
@@ -1258,8 +1285,9 @@ async function renderMatch() {
  if (row.data.ffa) return renderGroupMatch(row);
  const d = row.data, o = other(me.id);
  $('arena').hidden = false; $('lineup').hidden = true; $('gavelFx').style.left = ''; $('gavelFx').style.bottom = ''; showBoard(false);
- $('scene').className = 'scene court';
- $('nYou').textContent = nm(me.id); $('nThem').textContent = nm(o);
+ $('scene').className = 'scene court'; $('howPop').hidden = true;
+ $('nYou').textContent = 'You'; $('nThem').textContent = nm(o);
+ vsAvatars([o]);
  $('mJudge').innerHTML = JD.svg(judgeOf(d));
  $('topic').textContent = d.mode === 'appeal' || d.appeal?.by && d.phase === 'verdict' ? `Appeal: ${d.q}` : d.q;
  const done = completed(d), key = 'ss_seen_' + row.id + '_' + (d.matchNo || 1);
@@ -1276,20 +1304,21 @@ async function renderMatch() {
  if (d.phase !== 'match') return openSquabble(cur);
  const g = d.game || 'rps';
  resetHands(g);
- showPanel(g); $('arena').hidden = g === 'bar'; $('lineup').hidden = true; showBoard(g === 'bar'); clearDarts(); requestAnimationFrame(fitStage);
+ showPanel(g); $('arena').hidden = g === 'bar' || g === 'card'; $('lineup').hidden = true; showBoard(g === 'bar'); clearDarts(); requestAnimationFrame(fitStage);
+ $('scene').classList.toggle('hasTray', g === 'rps' || g === 'mem');
  stopMinigames();
  const r = d.rounds[d.rounds.length - 1];
- const how = HOW[g];
+ $('roundLbl').textContent = (d.mode === 'appeal' ? 'Appeal · ' : '') + `Round ${done.length + 1} of 3`;
  if (has(r, me.id)) {
   const v = r.picks[me.id];
   if (g === 'rps') $('hYou').innerHTML = art(v);
   if (g === 'bar') placeDart(v, 'red', '');
-  $('pickMsg').textContent = g === 'rps' ? `You locked in ${v}. Waiting for ${nm(o)} to pick…` : `You scored ${fmtMove(g, v)}. Waiting for ${nm(o)}…`;
+  $('pickMsg').textContent = g === 'rps' ? `You picked ${v}. Waiting on ${nm(o)}…` : `You: ${fmtMove(g, v)}. Waiting on ${nm(o)}…`;
   lockPicks(true); setPanel(g, 'done', fmtMove(g, v));
  } else {
-  const sc = score(d);
-  $('pickMsg').textContent = (done.length ? `Round ${done.length + 1}. You ${sc[me.id]}, ${nm(o)} ${sc[o]}. ` : (d.mode === 'appeal' ? 'Double or nothing. Best of 3. ' : 'Best of 3. ')) + how;
+  $('pickMsg').textContent = YOUR_TURN[g] || 'Your turn';
   lockPicks(false); setPanel(g, 'idle');
+  if (!done.length) showHow(g, 'ss_how_' + row.id + '_' + (d.matchNo || 1), d.mode === 'appeal' ? 'Double or nothing. Best of 3.' : 'Best of 3.');
  }
 }
 async function playRound(r, d) {
@@ -1315,7 +1344,7 @@ async function playRound(r, d) {
 }
 async function playScoreRound(r, d, g) {
  const o = other(me.id), mine = r.picks[me.id], theirs = r.picks[o];
- resetHands(g);
+ resetHands(g); $('cardPanel').hidden = true; $('arena').hidden = false; $('hint').textContent = '';
  const hy = $('hYou'), ht = $('hThem');
  if (g === 'qd') { for (let i = 0; i < 20 && $('scene').querySelector('.objFx'); i++) await wait(100); $('call').innerHTML = ''; }   // let your own objection finish
  say(g === 'qd' ? 'Order!' : 'And the shots are…'); SFX.tick(); await wait(700); SFX.tick();
@@ -1448,10 +1477,16 @@ $('cardBtn').addEventListener('pointerdown', e => {
 });
 function qdScene(st) { const sc = $('scene'); sc.classList.remove('qdIdle', 'qdWait', 'qdGo'); if (st) sc.classList.add('qd' + st[0].toUpperCase() + st.slice(1)); }
 // during Objection!, a tap anywhere on the courtroom counts (not just the button)
+/* tapping anywhere in the courtroom presses the current game's button */
+const activeGame = () => Object.keys(PANEL).find(k => !$(PANEL[k]).hidden);
 $('scene').addEventListener('pointerdown', e => {
- if ($('qdPanel').hidden || $('qdBtn').disabled || animating || qd.state === 'done') return;
- if (e.target.closest('button, a, .hud')) return;
- e.preventDefault(); qdTap();
+ if (animating || !$('howPop').hidden || cur == null || !document.querySelector('[data-s=match].on')) return;
+ if (e.target.closest('button, a, .tray')) return;   // the game's own buttons handle themselves
+ const g = activeGame();
+ if (g === 'qd') { if ($('qdBtn').disabled || qd.state === 'done') return; e.preventDefault(); qdTap(); }
+ else if (g === 'bar') { if ($('barBtn').disabled) return; e.preventDefault(); $('barBtn').dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, cancelable: true})); }
+ else if (g === 'mem') { if ($('memBtn').disabled || mem.state !== 'idle') return; e.preventDefault(); $('memBtn').onclick(); }
+ else if (g === 'card') { if ($('cardBtn').disabled) return; e.preventDefault(); $('cardBtn').dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, cancelable: true})); }
 });
 $('qdBtn').addEventListener('pointerdown', e => { e.preventDefault(); qdTap(); });
 function qdTap() {
@@ -1736,9 +1771,10 @@ async function ffaReject() {
 async function renderGroupMatch(row) {
  const d = row.data, g = d.game, r = d.rounds[0];
  showBoard(false);
- $('scene').className = 'scene court';
- $('nYou').textContent = nm(me.id); $('nThem').textContent = `${d.players.length - 1} others`;
- $('pYou').innerHTML = ''; $('pThem').innerHTML = '';
+ $('scene').className = 'scene court'; $('howPop').hidden = true;
+ $('nYou').textContent = 'You'; $('nThem').textContent = `${d.players.length - 1} other${d.players.length === 2 ? '' : 's'}`;
+ $('pYou').innerHTML = ''; $('pThem').innerHTML = ''; vsAvatars(d.players.filter(p => p !== me.id));
+ $('roundLbl').textContent = 'One shot each';
  $('topic').textContent = d.q;
  const key = 'ss_seen_' + row.id + '_ffa';
  if (d.phase === 'verdict' && !LS.get(key, false)) {
@@ -1750,15 +1786,17 @@ async function renderGroupMatch(row) {
  if (d.phase !== 'match') return openSquabble(cur);
  resetHands(g);
  showPanel(g); $('arena').hidden = true; $('lineup').hidden = false; drawLineup(d, false); showBoard(false); requestAnimationFrame(fitStage);
+ $('scene').classList.toggle('hasTray', g === 'mem');
  if (g === 'bar' && !has(r, me.id)) { $('lineup').hidden = true; showBoard(true); }
  stopMinigames();
  if (has(r, me.id)) {
   const left = d.players.filter(p => !has(r, p));
-  $('pickMsg').textContent = `You scored ${fmtMove(g, r.picks[me.id])}. Waiting on ${left.map(nm).join(', ')}. Scores stay secret until everyone plays.`;
+  $('pickMsg').textContent = `You: ${fmtMove(g, r.picks[me.id])}. Waiting on ${left.map(nm).join(', ')}. Scores stay secret till everyone plays.`;
   setPanel(g, 'done', fmtMove(g, r.picks[me.id]));
  } else {
-  $('pickMsg').textContent = `${gameName(g).replace(/!$/, '')}: one shot each. ${HOW[g]} Last place gets squashed.`;
+  $('pickMsg').textContent = YOUR_TURN[g] || 'Your turn';
   setPanel(g, 'idle');
+  showHow(g, 'ss_how_' + row.id + '_ffa', 'One shot each. Last place gets squashed.');
  }
 }
 function drawLineup(d, revealing) {

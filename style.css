@@ -709,3 +709,57 @@ details.card{border-width:1.5px;border-color:#2a3550;box-shadow:none;background:
 @keyframes poof{0%{transform:translate(-50%,-50%) scale(.72) rotate(-4deg);opacity:1}14%{transform:translate(-50%,-52%) scale(1.06) rotate(1deg);opacity:1}55%{transform:translate(-50%,-56%) scale(1.1) rotate(3deg);opacity:.95}100%{transform:translate(-50%,-64%) scale(1.18) rotate(5deg);opacity:0}}
 
 .gavelFx.gone{visibility:hidden}
+
+/* ================= uniform game screen (Dec 18) ================= */
+/* fits the phone exactly: nothing scrolls */
+[data-s=match].on{overflow:hidden}
+.match{height:100vh;height:100dvh;min-height:0;overflow:hidden}
+.match .scene{flex:1 1 auto;min-height:0;border-bottom:0}
+.mBackX{position:absolute;top:10px;left:10px;z-index:6;width:38px;height:38px;border-radius:50%;border:1.5px solid #2a3550;background:rgba(14,19,32,.8);color:var(--ink);font-size:24px;line-height:1;display:grid;place-items:center;padding:0 0 3px}
+.match .topic{margin:12px auto 0;max-width:72%;background:rgba(14,19,32,.85);border:1.5px solid #2a3550;color:#f5ead6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.roundLbl{position:relative;z-index:2;text-align:center;margin-top:6px;font-weight:800;font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:var(--goldl);text-shadow:0 1px 2px #000}
+/* the games' own buttons live off-screen; the courtroom presses them */
+.ghostBtns{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;left:0;top:0}
+/* controls inside the courtroom */
+.ctrl{position:absolute;left:0;right:0;bottom:0;z-index:5;display:flex;flex-direction:column;gap:6px;padding:0 12px 12px;pointer-events:none}
+.ctrl > *{pointer-events:auto}
+.hint{order:-1;pointer-events:none!important;text-align:center;font-weight:800;font-size:15px;color:#fff;text-shadow:0 2px 0 #000,0 0 8px rgba(0,0,0,.6);min-height:1px}
+.hint:empty{display:none}
+.hint.go{animation:breathe 1.6s ease-in-out infinite}
+.tray{background:rgba(14,19,32,.8);border:1.5px solid #2a3550;border-radius:20px;padding:8px}
+.tray .pickRow{max-width:none;gap:8px}
+.tray .pick{min-height:84px;background:var(--soft);border-width:2.5px;border-radius:14px;box-shadow:0 3px 0 var(--line);font-size:13px}
+.tray .pick i img{height:50px}
+.tray .pads{grid-template-columns:repeat(4,1fr);gap:8px;margin:0}
+.tray .pads button{height:68px}
+.tray .pads button img{height:44px}
+.scene.hasTray .arena{bottom:122px}
+.scene.hasTray .lineup{bottom:104px}
+/* High Card: the card sits on the bench */
+.cardSpot{position:absolute;left:50%;top:50%;transform:translate(-50%,-40%);z-index:3}
+.cardSpot .deck{width:auto;min-height:0;background:none;border:0;box-shadow:none;padding:0}
+.cardSpot .cardFace{width:110px;height:154px;font-size:44px;box-shadow:0 8px 0 rgba(4,6,11,.5)}
+/* how-to-play card */
+.howPop{position:absolute;inset:0;z-index:8;display:grid;place-items:center;padding:20px;background:rgba(6,9,16,.6);animation:fadeIn .2s ease-out}
+.howPop[hidden]{display:none}
+.howCard{width:100%;max-width:340px;background:#151c2b;border:2px solid #2a3550;border-radius:22px;padding:18px 18px 16px;text-align:center;box-shadow:0 18px 40px rgba(0,0,0,.6);animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
+.howArt{display:flex;justify-content:center}.howArt .gico{width:76px;height:76px}.howArt .gico.e{font-size:56px}
+.howCard h3{margin:6px 0 4px;font-family:"Lilita One",sans-serif;font-weight:400;font-size:28px;color:var(--goldl)}
+.howCard p{margin:0 0 6px;font-size:15px;line-height:1.4;color:#d7dceb}
+.howCard .howRule{font-size:13px;color:var(--muted)}
+.howCard .btn{width:100%;margin-top:10px}
+@keyframes fadeIn{from{opacity:0}}
+/* head-to-head bar */
+.vsbar{flex:none;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(#151c2b,#0e1320);border-top:3px solid var(--line)}
+.vrowx{display:flex;align-items:center;justify-content:space-between}
+.vside{width:34%;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
+.vside b{font-size:14px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vav{display:flex;justify-content:center}
+.vav .av{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;color:#fff;font-family:"Lilita One",sans-serif;font-size:24px;font-style:normal;border:3px solid var(--line);box-shadow:0 0 0 2px #2a3550}
+.vside.me .vav .av{box-shadow:0 0 0 2px var(--gold)}
+.vav.stack .av{width:40px;height:40px;font-size:17px;margin:0 -7px;box-shadow:0 0 0 2px #2a3550}
+.vsbar .pips{justify-content:center;min-height:12px}
+.vsBadge{flex:none;width:50px;height:50px;border-radius:50%;background:var(--red);border:3px solid var(--line);box-shadow:0 3px 0 var(--line);display:grid;place-items:center;font-family:"Lilita One",sans-serif;font-size:21px;color:#fff;-webkit-text-stroke:1px #2a1c16}
+.vstatus{margin:6px 0 0;text-align:center;font-weight:800;font-size:13px;line-height:1.3;color:var(--goldl);min-height:1.3em}
+.vsBadge{font-weight:900}
+.mBackX{z-index:9}

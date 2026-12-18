@@ -282,11 +282,9 @@
  <div class="match">
   <div class="scene court" id="scene">
    <div class="stage" aria-hidden="true"><img class="bgimg" src="img/court.webp" alt=""><img class="stageJudge" src="img/judge.webp" alt=""></div>
-   <div class="hud">
-    <div class="who"><b id="nYou">You</b><div class="pips" id="pYou"></div></div>
-    <div class="who" style="text-align:right"><b id="nThem">Partner</b><div class="pips" id="pThem" style="justify-content:flex-end"></div></div>
-   </div>
+   <button class="mBackX" id="mBack" aria-label="Back to squabbles">‹</button>
    <div class="topic" id="topic"></div>
+   <div class="roundLbl" id="roundLbl"></div>
    <div id="mJudge"></div>
    <div class="lineup" id="lineup" hidden></div>
    <div class="boardFx" id="boardFx" hidden><img class="bimg" src="img/target.webp" alt=""><i class="aim" id="barAim" hidden></i></div>
@@ -294,24 +292,38 @@
     <div style="position:relative"><div class="hand you" id="hYou">✊</div></div>
     <div style="position:relative"><div class="hand them" id="hThem">✊</div></div>
    </div>
+   <div class="gpanel cardSpot" id="cardPanel" hidden><button class="deck" id="cardBtn"><span class="cardFace" id="cardFace"></span><span id="cardLbl" hidden>Draw a card</span></button></div>
    <div class="gavelFx" id="gavelFx" aria-hidden="true"><img src="img/gavel.webp" alt=""></div>
    <div class="impact" id="impact" aria-hidden="true"></div>
    <div class="call" id="call"></div>
+   <div class="ctrl">
+    <div class="tray" id="pickRowWrap"><div class="pickRow">
+     <button class="pick" data-p="rock"><i><img src="img/hand-rock.webp" alt="" draggable="false"></i>Rock</button>
+     <button class="pick" data-p="paper"><i><img src="img/hand-paper.webp" alt="" draggable="false"></i>Paper</button>
+     <button class="pick" data-p="scissors"><i><img src="img/hand-scissors.webp" alt="" draggable="false"></i>Scissors</button>
+    </div></div>
+    <div class="tray gpanel" id="memPanel" hidden><div class="pads" id="pads"><button data-i="0" aria-label="Gavel"><img src="img/ev-gavel.webp" alt=""></button><button data-i="1" aria-label="Scales"><img src="img/ev-scales.webp" alt=""></button><button data-i="2" aria-label="Scroll"><img src="img/ev-scroll.webp" alt=""></button><button data-i="3" aria-label="Bell"><img src="img/ev-bell.webp" alt=""></button></div></div>
+    <div class="hint" id="hint"></div>
+   </div>
+   <!-- the games' own buttons: tapping the courtroom presses them -->
+   <div class="ghostBtns" aria-hidden="true">
+    <div class="gpanel" id="qdPanel" hidden><button class="qdBtn" id="qdBtn" tabindex="-1">Ready</button></div>
+    <div class="gpanel" id="barPanel" hidden><button class="btn red" id="barBtn" tabindex="-1">Aim</button></div>
+    <div class="gpanel" id="tapPanel" hidden><button class="qdBtn tapBtn" id="tapBtn" tabindex="-1">Start</button></div>
+    <div class="gpanel" id="eggPanel" hidden><div class="eggs" id="eggs"></div></div>
+    <button class="btn red" id="memBtn" tabindex="-1">Start</button>
+   </div>
+   <div class="howPop" id="howPop" hidden><div class="howCard">
+    <div class="howArt" id="howArt"></div><h3 id="howName"></h3><p id="howText"></p><p class="howRule" id="howRule"></p>
+    <button class="btn red" id="howGo">Got it</button></div></div>
   </div>
-  <div class="picks">
-   <p id="pickMsg">Best of 3. Make your pick.</p>
-   <div id="pickRowWrap"><div class="pickRow">
-    <button class="pick" data-p="rock"><i><img src="img/hand-rock.webp" alt="" draggable="false"></i>Rock</button>
-    <button class="pick" data-p="paper"><i><img src="img/hand-paper.webp" alt="" draggable="false"></i>Paper</button>
-    <button class="pick" data-p="scissors"><i><img src="img/hand-scissors.webp" alt="" draggable="false"></i>Scissors</button>
-   </div></div>
-   <div class="gpanel" id="qdPanel" hidden><button class="qdBtn" id="qdBtn">Ready</button></div>
-   <div class="gpanel" id="barPanel" hidden><button class="btn red" id="barBtn" style="width:100%">Aim</button></div>
-   <div class="gpanel" id="tapPanel" hidden><button class="qdBtn tapBtn" id="tapBtn">Start</button></div>
-   <div class="gpanel" id="memPanel" hidden><div class="pads" id="pads"><button data-i="0" aria-label="Gavel"><img src="img/ev-gavel.webp" alt=""></button><button data-i="1" aria-label="Scales"><img src="img/ev-scales.webp" alt=""></button><button data-i="2" aria-label="Scroll"><img src="img/ev-scroll.webp" alt=""></button><button data-i="3" aria-label="Bell"><img src="img/ev-bell.webp" alt=""></button></div><button class="btn red" id="memBtn" style="width:100%">Start</button></div>
-   <div class="gpanel" id="eggPanel" hidden><div class="eggs" id="eggs"></div></div>
-   <div class="gpanel" id="cardPanel" hidden><button class="deck" id="cardBtn"><span class="cardFace" id="cardFace"></span><span id="cardLbl">Draw a card</span></button></div>
-   <button class="link back2" id="mBack">Back to squabbles</button>
+  <div class="vsbar">
+   <div class="vrowx">
+    <div class="vside me"><span class="vav" id="avYou"></span><b id="nYou">You</b><div class="pips" id="pYou"></div></div>
+    <div class="vsBadge">VS</div>
+    <div class="vside"><span class="vav" id="avThem"></span><b id="nThem">Partner</b><div class="pips" id="pThem"></div></div>
+   </div>
+   <p class="vstatus" id="pickMsg"></p>
   </div>
  </div>
 </section>
