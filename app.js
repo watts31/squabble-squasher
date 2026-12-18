@@ -1347,6 +1347,7 @@ async function gavelSwing(side, loserHand) {
  const pf = document.createElement('img'); pf.className = 'puff'; pf.src = 'img/puff.webp'; pf.alt = '';
  pf.style.left = (hr.left + hr.width / 2 - sr.left) + 'px'; pf.style.top = (hr.top + hr.height * .45 - sr.top) + 'px';
  sc.appendChild(pf); setTimeout(() => pf.remove(), 1200);
+ setTimeout(() => g.classList.add('gone'), 110);   // the gavel disappears into the smoke
  sc.classList.remove('shake'); void sc.offsetWidth; sc.classList.add('shake');
  await wait(420);
 }
@@ -1561,6 +1562,7 @@ async function gavelAt(el) {
  gv.className = 'gavelFx'; void gv.offsetWidth; gv.classList.add(side); SFX.whoosh();
  await wait(650); SFX.bonk(); SFX.squish(.04);
  el.classList.add('gone'); if (el._tag) el._tag.classList.add('gone'); puffAt(x, y);
+ setTimeout(() => gv.classList.add('gone'), 110);   // the gavel disappears into the smoke
  sc.classList.remove('shake'); void sc.offsetWidth; sc.classList.add('shake');
  await wait(900); gv.style.left = ''; gv.style.bottom = '';
 }
@@ -1755,7 +1757,7 @@ async function renderGroupMatch(row) {
   $('pickMsg').textContent = `You scored ${fmtMove(g, r.picks[me.id])}. Waiting on ${left.map(nm).join(', ')}. Scores stay secret until everyone plays.`;
   setPanel(g, 'done', fmtMove(g, r.picks[me.id]));
  } else {
-  $('pickMsg').textContent = `${gameName(g)}, one shot: ${HOW[g]} Last place gets squashed.`;
+  $('pickMsg').textContent = `${gameName(g).replace(/!$/, '')}: one shot each. ${HOW[g]} Last place gets squashed.`;
   setPanel(g, 'idle');
  }
 }
@@ -1788,7 +1790,8 @@ async function playGroupReveal(d) {
  lt.classList.add('flat');
  await wait(650);
  SFX.bonk(); SFX.squish(.04);
- im.style.left = x + 'px'; im.style.bottom = (sr.bottom - (ar.top + ar.height / 2) - 50) + 'px'; im.className = 'impact'; void im.offsetWidth; im.classList.add('go');
+ puffAt(x, ar.top + ar.height / 2 - sr.top);
+ setTimeout(() => gv.classList.add('gone'), 110);   // same poof as the 1v1 games
  sc.classList.remove('shake'); void sc.offsetWidth; sc.classList.add('shake');
  await wait(500);
  tok(d.result.wp).classList.add('win');

@@ -707,3 +707,5 @@ details.card{border-width:1.5px;border-color:#2a3550;box-shadow:none;background:
 /* solid cartoon poof (replaces the ring): full size on impact, then drifts up and fades */
 .puff{filter:none;width:clamp(140px,40vw,210px);animation:poof .95s cubic-bezier(.2,.8,.3,1) forwards}
 @keyframes poof{0%{transform:translate(-50%,-50%) scale(.72) rotate(-4deg);opacity:1}14%{transform:translate(-50%,-52%) scale(1.06) rotate(1deg);opacity:1}55%{transform:translate(-50%,-56%) scale(1.1) rotate(3deg);opacity:.95}100%{transform:translate(-50%,-64%) scale(1.18) rotate(5deg);opacity:0}}
+
+.gavelFx.gone{visibility:hidden}
