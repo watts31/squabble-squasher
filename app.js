@@ -32,14 +32,14 @@ const STAKES = [
  ['loser_does','Loser does it','The loser handles the task.'],
  ['veto','Winner gets a veto','Loser offers 3 options, winner chooses or vetoes.'],
  ['custom','Custom terms','Write your own stakes.']];
-const GAMES = [['rps','Rock Paper Scissors','Best of 3, dramatic reveal',1],['qd','Quick Draw','Wait for DRAW!, then tap. Fastest wins',1],['bar','Bullseye','Throw a dart. Closest to the bullseye wins',1],
+const GAMES = [['rps','Rock Paper Scissors','Best of 3, dramatic reveal',1],['qd','Objection!','Wait for the judge, then object. Fastest wins',1],['bar','Bullseye','Throw a dart. Closest to the bullseye wins',1],
  ['tap','Tap Frenzy','Most taps in 10 seconds',1],['mem','Recall','Repeat the evidence pattern. Longest wins',1],['egg','Rotten Egg','Pick an egg. Most points wins, rotten scores 0',1],['card','High Card','Draw a card. Highest wins',1]];
 const RETIRED = ['egg', 'tap'];   // hidden for now; kept so old cases still open
 const LIVE_GAMES = GAMES.filter(g => !RETIRED.includes(g[0]));
 const defGame = () => { const g = LS.get('ss_defgame', 'rps'); return RETIRED.includes(g) ? 'rps' : g; };
-const HOW = {rps:'Make your pick.', qd:'Tap to start, wait for DRAW!, then tap as fast as you can. Tapping early is a foul.', bar:'Tap Aim, then tap Throw when the crosshair is over the bullseye. It keeps moving, so time it!',
+const HOW = {rps:'Make your pick.', qd:'Tap Ready. When the judge asks for objections, slam OBJECTION! as fast as you can. Object too early and you get overruled.', bar:'Tap Aim, then tap Throw when the crosshair is over the bullseye. It keeps moving, so time it!',
  tap:'Tap Start, then tap the button as many times as you can in 10 seconds.', mem:'Watch the evidence light up, then tap it back in the same order. It grows by one each time.', egg:'Pick one egg. Some are worth more points. One might be rotten!', card:'Draw one card. Highest card wins. Aces are high.'};
-const GAME_ART = {rps:'img/hand-fist.webp', bar:'img/target.webp', mem:'img/icon-recall.webp'};
+const GAME_ART = {qd:'img/hand-point.webp', rps:'img/hand-fist.webp', bar:'img/target.webp', mem:'img/icon-recall.webp'};
 const gIcon = k => GAME_ART[k] ? `<img class="gico" src="${GAME_ART[k]}" alt="">` : `<span class="gico e">${GAME_ICON[k] || '🎲'}</span>`;
 const GAME_ICON = {rps:'✊', qd:'👉', bar:'🎯', tap:'👆', mem:'📜', egg:'🥚', card:'🃏'};
 const HIGH_WINS = {tap:1, mem:1, egg:1, card:1};
@@ -57,7 +57,7 @@ function dartPos(v, seed) {
  const ang = code > 0 && code < 50 ? code / 49 * 2 * Math.PI : ((String(seed).split('').reduce((a, c) => a * 31 + c.charCodeAt(0), 7) >>> 0) % 628) / 100;
  return {dist, ang, fx: BULL.x + Math.cos(ang) * (dist / 50) * BULL.r, fy: BULL.y + Math.sin(ang) * (dist / 50) * BULL.r};
 }
-function fmtMove(g, v) { if (g === 'qd') return v >= FOUL ? 'Foul!' : (v / 1000).toFixed(3) + 's'; if (g === 'bar') return (Math.floor(v * 10 + 1e-6) / 10).toFixed(1) + ' off';
+function fmtMove(g, v) { if (g === 'qd') return v >= FOUL ? 'Overruled' : (v / 1000).toFixed(3) + 's'; if (g === 'bar') return (Math.floor(v * 10 + 1e-6) / 10).toFixed(1) + ' off';
  if (g === 'tap') return v + ' taps'; if (g === 'mem') return v + ' piece' + (v === 1 ? '' : 's'); if (g === 'egg') return v === 0 ? 'Rotten!' : v + ' pts'; if (g === 'card') return CARD(v); return v; }
 const better = (g, a, b) => HIGH_WINS[g] ? a > b : a < b;
 function roundWinner(d, r) { const [a, b] = d.players, va = r.picks[a], vb = r.picks[b];
@@ -1235,10 +1235,18 @@ function finish(d) {
 /* ---------- match ---------- */
 const pips = n => [0, 1].map(i => `<i class="pip${i < n ? ' on' : ''}"></i>`).join('');
 function resetHands(g = 'rps') {
- ['hYou','hThem'].forEach(i => { $(i).className = 'hand ' + (i === 'hYou' ? 'you' : 'them') + (g === 'rps' || g === 'mem' ? ' art' : ''); if (g === 'rps') $(i).innerHTML = art('fist'); else if (g === 'mem') $(i).innerHTML = '<img class="pileimg" src="img/stack-1.webp" alt="">'; else $(i).textContent = GAME_ICON[g] || '✊'; });
+ ['hYou','hThem'].forEach(i => { $(i).className = 'hand ' + (i === 'hYou' ? 'you' : 'them') + (g === 'rps' || g === 'mem' || g === 'qd' ? ' art' : '') + (g === 'qd' ? ' point' : ''); if (g === 'rps') $(i).innerHTML = art('fist'); else if (g === 'qd') $(i).innerHTML = art('point'); else if (g === 'mem') $(i).innerHTML = '<img class="pileimg" src="img/stack-1.webp" alt="">'; else $(i).textContent = GAME_ICON[g] || '✊'; });
  const gv = $('gavelFx'); gv.className = 'gavelFx'; $('impact').className = 'impact'; $('call').innerHTML = '';
 }
 const say = t => $('call').innerHTML = `<span>${t}</span>`;
+/* Objection!: the judge's cue, and the comic burst */
+function judgeCue() { $('call').innerHTML = '<span class="cue">Any objections?</span>'; const j = document.querySelector('#scene .jimg, #scene .judge'); if (j) { j.classList.remove('bang'); void j.offsetWidth; j.classList.add('bang'); } }
+function objPop(text, side, stamp) {
+ const sc = $('scene'); sc.querySelectorAll('.objFx').forEach(x => x.remove());
+ const el = document.createElement('div'); el.className = 'objFx ' + side + (stamp ? ' stamp' : '');
+ el.innerHTML = stamp ? `<b>${text}</b>` : `<img src="img/burst.webp" alt=""><b>${text}</b>`;
+ sc.appendChild(el); setTimeout(() => el.remove(), stamp ? 1900 : 1500);
+}
 const lockPicks = v => { document.querySelectorAll('.pick').forEach(b => b.disabled = v); if (v) $('barBtn').disabled = true; };
 function setScore(d, upto) {
  const part = {...d, rounds: completed(d).slice(0, upto)}, sc = score(part);
@@ -1309,7 +1317,11 @@ async function playScoreRound(r, d, g) {
  const o = other(me.id), mine = r.picks[me.id], theirs = r.picks[o];
  resetHands(g);
  const hy = $('hYou'), ht = $('hThem');
- say(g === 'qd' ? 'And the times are…' : 'And the shots are…'); SFX.tick(); await wait(700); SFX.tick();
+ if (g === 'qd') { for (let i = 0; i < 20 && $('scene').querySelector('.objFx'); i++) await wait(100); $('call').innerHTML = ''; }   // let your own objection finish
+ say(g === 'qd' ? 'Order!' : 'And the shots are…'); SFX.tick(); await wait(700); SFX.tick();
+ if (g === 'qd') { const w0 = roundWinner(d, r);
+  if (w0) { const side = w0 === me.id ? 'you' : 'them'; $('call').innerHTML = ''; (side === 'you' ? hy : ht).classList.add('jab'); objPop('OBJECTION!', side); SFX.knock(); await wait(1100); }
+  else if (mine >= FOUL && theirs >= FOUL) { $('call').innerHTML = ''; objPop('OVERRULED!', 'mid', true); SFX.boing(); await wait(1100); } }
  $('call').innerHTML = `<span class="duel">${fmtMove(g, mine)}<small>vs</small>${fmtMove(g, theirs)}</span>`; SFX.whoosh(); await wait(1100); $('call').innerHTML = '';
  const w = roundWinner(d, r);
  if (!w) { say('Tie!'); SFX.boing(); $('pickMsg').textContent = `Dead even at ${fmtMove(g, mine)}. Tie!`; await wait(900); return; }
@@ -1434,12 +1446,12 @@ $('cardBtn').addEventListener('pointerdown', e => {
 $('qdBtn').addEventListener('pointerdown', e => {
  e.preventDefault(); const b = $('qdBtn'); if (b.disabled || animating) return;
  if (qd.state === 'idle') {
-  qd.state = 'wait'; b.className = 'qdBtn wait'; b.textContent = 'Wait for it…'; SFX.tick();
-  qd.timer = setTimeout(() => { qd.state = 'go'; qd.t0 = performance.now(); b.className = 'qdBtn go'; b.textContent = 'DRAW!'; SFX.knock(); }, 1500 + Math.random() * 2500);
+  qd.state = 'wait'; b.className = 'qdBtn wait'; b.textContent = 'Order in the court…'; SFX.tick(); say('Order…');
+  qd.timer = setTimeout(() => { qd.state = 'go'; qd.t0 = performance.now(); b.className = 'qdBtn go'; b.textContent = 'OBJECTION!'; SFX.knock(); judgeCue(); }, 1500 + Math.random() * 2500);
  } else if (qd.state === 'wait') {
-  clearTimeout(qd.timer); qd.state = 'done'; b.className = 'qdBtn done'; b.textContent = 'Too early! Foul.'; b.disabled = true; SFX.boing(); submitMove(FOUL);
+  clearTimeout(qd.timer); qd.state = 'done'; b.className = 'qdBtn done'; b.textContent = 'Too early. Overruled!'; b.disabled = true; SFX.boing(); $('call').innerHTML = ''; objPop('OVERRULED!', 'you', true); submitMove(FOUL);
  } else if (qd.state === 'go') {
-  const ms = Math.max(1, Math.round(performance.now() - qd.t0)); qd.state = 'done'; b.className = 'qdBtn done'; b.textContent = `Your time: ${fmtMove('qd', ms)}`; b.disabled = true; SFX.bonk(); submitMove(ms);
+  const ms = Math.max(1, Math.round(performance.now() - qd.t0)); qd.state = 'done'; b.className = 'qdBtn done'; b.textContent = `Objected in ${fmtMove('qd', ms)}`; b.disabled = true; SFX.bonk(); $('call').innerHTML = ''; objPop('OBJECTION!', 'you'); $('hYou').classList.add('jab'); submitMove(ms);
  }
 });
 

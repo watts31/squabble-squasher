@@ -662,3 +662,26 @@ button img,button svg,.item svg{pointer-events:none}
 .btn.outline{flex:1;background:transparent;border:2px solid #3a4766;box-shadow:none;color:var(--goldl);font-size:17px;min-height:46px;padding:0 10px}
 .btn.outline:active{transform:scale(.98)}
 details.card{border-width:1.5px;border-color:#2a3550;box-shadow:none;background:#151c2b}
+
+/* ---------- Objection! ---------- */
+.hand.point .himg{transform:rotate(62deg);transform-origin:50% 70%}
+.hand.point.jab .himg{animation:jab .35s cubic-bezier(.3,1.6,.5,1)}
+@keyframes jab{0%{transform:rotate(62deg) translateY(0)}45%{transform:rotate(62deg) translateY(-26px) scale(1.12)}100%{transform:rotate(62deg) translateY(-8px) scale(1.04)}}
+.hand .himg{filter:drop-shadow(2.5px 0 0 #0e1320) drop-shadow(-2.5px 0 0 #0e1320) drop-shadow(0 2.5px 0 #0e1320) drop-shadow(0 -2.5px 0 #0e1320)}
+.objFx{position:absolute;top:50%;z-index:4;width:clamp(170px,52vw,250px);pointer-events:none;display:grid;place-items:center;animation:objIn .32s cubic-bezier(.3,1.7,.5,1) both, objOut .35s ease-in 1.1s forwards}
+.objFx.you{left:32%;transform:translate(-50%,-62%) rotate(-8deg)}
+.objFx.them{left:68%;transform:translate(-50%,-62%) rotate(8deg)}
+.objFx.mid{left:50%;transform:translate(-50%,-55%) rotate(-6deg)}
+.objFx img{grid-area:1/1;position:relative;width:100%;height:auto;filter:drop-shadow(0 5px 0 rgba(4,6,11,.55))}
+.objFx b{grid-area:1/1;position:relative;z-index:1;font-family:"Lilita One",sans-serif;font-weight:400;font-size:clamp(21px,6.4vw,31px);color:#fff;-webkit-text-stroke:3px #0e1320;paint-order:stroke fill;text-shadow:0 4px 0 #0e1320;letter-spacing:.5px}
+.objFx.stamp{width:auto;animation:stampIn .3s cubic-bezier(.3,1.6,.5,1) both, objOut .4s ease-in 1.5s forwards}
+.objFx.stamp b{color:#ffdfd8;font-size:clamp(30px,9vw,44px);padding:4px 16px;border:5px solid #d23b2e;border-radius:12px;background:rgba(14,19,32,.55);-webkit-text-stroke:2.5px #a8261c;text-shadow:none}
+.objFx.you.stamp,.objFx.mid.stamp{left:50%}
+@keyframes objIn{0%{scale:.2;opacity:0}100%{scale:1;opacity:1}}
+@keyframes stampIn{0%{scale:2.2;opacity:0}100%{scale:1;opacity:1}}
+@keyframes objOut{to{opacity:0;scale:1.08}}
+.call .cue{font-size:clamp(34px,10vw,56px);color:#fff6dc}
+.qdBtn.go{background:var(--red);color:#fff;font-size:40px;animation:objPulse .5s ease-in-out infinite alternate}
+.qdBtn.wait{background:#243047;color:var(--muted)}
+@keyframes objPulse{to{transform:scale(1.03)}}
+@media (prefers-reduced-motion:reduce){.objFx{animation:none}}
