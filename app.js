@@ -83,7 +83,30 @@ function guessType(t) {
  if (t.stake === 'loser_picks') return 'idk';
  return 'taste';
 }
-const judgeOf = d => 'right';   // one judge for now
+// a random judge presides over each case; both players see the same one; appeals go up to the Supreme Gourd
+const jHash = t => { let h = 7; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+const caseJudge = d => TYPES.includes(d.judge) ? d.judge : TYPES[jHash(`${d.no}|${d.author}|${d.q}`) % TYPES.length];
+const judgeOf = d => (d.mode === 'appeal' || (d.appeal?.by && ['match', 'verdict'].includes(d.phase))) ? 'supreme' : caseJudge(d);
+if (location.hostname === 'localhost') window.__setBench = (k, d) => setBench(k, d);
+function setBench(k, d) {
+ const st = document.querySelector('#scene .stage'), im = st && st.querySelector('.stageJudge'), np = $('namePlate'); if (!st || !im) return;
+ const ap = k === 'supreme', bg = st.querySelector('.bgimg'), bgSrc = ap ? 'img/court-appeals.webp' : 'img/court.webp';
+ st.classList.toggle('appeal', ap);
+ if (!bg.src.endsWith(bgSrc)) bg.src = bgSrc;
+ if (!im.src.endsWith(JD.src(k))) im.src = JD.src(k);
+ const plate = (key, cls) => key === 'supreme' ? '<i>Court of Appeals</i><b>The Supreme Gourd</b>' : `<i>${cls ? 'Associate' : 'Presiding'}</i><b>Judge ${esc(JD.list[key].short)}</b>`;
+ np.className = 'namePlate' + (ap ? ' gold' : ''); np.innerHTML = plate(k);
+ st.querySelectorAll('.sideJudge,.namePlate.side').forEach(e => e.remove());
+ if (ap && d) {
+  // the two associate judges: anyone but the judge who made the original ruling
+  const orig = caseJudge(d), pool = TYPES.filter(t => t !== orig), h = jHash(`${d.no}|${d.q}|panel`);
+  const pick = [pool[h % pool.length]]; pick.push(pool.filter(t => t !== pick[0])[(h >> 4) % (pool.length - 1)]);
+  pick.forEach((key, i) => {
+   const side = i ? 'r' : 'l';
+   st.insertAdjacentHTML('beforeend', `<img class="sideJudge ${side}" src="${JD.src(key)}" alt=""><div class="namePlate side ${side}">${plate(key, 1)}</div>`);
+  });
+ }
+}
 
 /* ---------- local storage ---------- */
 const LS = {
@@ -783,7 +806,7 @@ function startLab(g) {
  for (const k of Object.keys(localStorage)) if (k.startsWith('ss_v_lab-') || k.startsWith('ss_seen_lab-')) localStorage.removeItem(k);
  rows = rows.filter(r => r.rivalry !== LAB);
  curRiv = LAB; curHouse = null;
- const d = {q: gameName(g), cat: 'court', stake: 'loser_picks', custom: '', game: g, type: 'right', no: 'LAB', author: me.id, players: [me.id, BOT],
+ const d = {q: gameName(g), cat: 'court', stake: 'loser_picks', custom: '', game: g, type: 'right', judge: TYPES[Math.floor(Math.random() * TYPES.length)], no: 'LAB', author: me.id, players: [me.id, BOT],
   counter: 0, sig: {}, mode: 'contract', editor: null, reviewer: null, phase: 'match', rounds: [{picks: {}}], matchNo: 1, lab: true};
  const row = {id: 'lab-' + Date.now(), rivalry: LAB, data: d, status: 'match', version: 1, updated_at: new Date().toISOString()};
  rows.unshift(row); openSquabble(row.id); botTick(row.id);
@@ -1001,7 +1024,7 @@ function docHTML(d) {
  const cn = d.counter ? ` · REV ${d.counter}` : '';
  const trial = `${gameName(d.game)} · best of 3`;
  const vs = (p1, p2) => `<div class="cf-vs"><span class="p1">${esc(nm(p1))}</span><b class="vsb">VS</b><span class="p2">${esc(nm(p2))}</span></div>`;
- const sticky = line => `<div class="cf-sticky">${JD.svg('right')}<div><b>Presiding</b>Judge I.M. Wright<i>${line}</i></div></div>`;
+ const sticky = line => `<div class="cf-sticky">${JD.svg(judgeOf(d))}<div><b>Presiding</b>${esc(JD.list[judgeOf(d)].name)}<i>${line}</i></div></div>`;
  if (d.mode === 'appeal') {
   const by = d.appeal.by, ow = d.origWinner;
   return `<div class="cf-tab">APPEAL</div><div class="cf-sheet">${CLIP}${stamp}
@@ -1146,7 +1169,7 @@ async function rejectTerms() {
  const row = await mutate(cur, d => { if (d.reviewer !== me.id) return false;
   d.mode = 'contract'; d.appealed = true; d.phase = 'verdict'; d.reviewer = null;
   d.result.ref += isWinner ? ' · Appeal denied' : ' · Appeal withdrawn';
-  if (isWinner) { d.result.judge = 'right'; d.result.quote = 'Appeal denied. This court has better things to do.'; } });
+  if (isWinner) { d.result.judge = caseJudge(d); d.result.quote = 'Appeal denied. This court has better things to do.'; } });
  if (!row) return;
  if (isWinner) { $('denMsg').textContent = `You denied it. The verdict stands.`; go('denied'); }
  else openSquabble(cur);
@@ -1204,7 +1227,7 @@ $('appealBtn').onclick = () => {
 function renderVerdict(d) {
  if (d.ffa) return renderGroupVerdict(d);
  const r = d.result;
- const jk = 'right';
+ const jk = JD.list[r.judge] ? r.judge : 'right';
  $('vJudge').innerHTML = JD.svg(jk); $('vQuote').textContent = `${JD.list[jk].short}: “${r.quote || JD.list[jk].verdict(nm(r.wp))}”`;
  $('vWin').textContent = nm(r.wp); $('vTerms').textContent = r.terms; $('vRef').textContent = r.ref;
  const st = $('stamp'); st.textContent = r.stamp; st.style.animation = 'none'; void st.offsetWidth; st.style.animation = '';
@@ -1246,13 +1269,13 @@ function finish(d) {
  const tally = `${sc[wp]}–${sc[lp]}`;
  if (d.mode !== 'appeal') {
   d.origWinner = wp; d.appealed = false;
-  const jk = 'right';
+  const jk = caseJudge(d);
   d.result = {wp, judge: jk, quote: JD.list[jk].verdict(nm(wp)), stamp:'VERDICT', terms: vt(d, wp, lp), ref:`Re: “${d.q}” · Case #${d.no} · Final ${tally}`};
  } else {
   const by = d.appeal.by, ow = d.origWinner;
   const sg = JD.list.supreme;
-  if (wp === by) d.result = {wp: by, judge:'right', quote: sg.verdict(nm(by), true), stamp:'OVERTURNED', terms: vt(d, by, ow), ref:`Appeal granted ${tally} · Case #${d.no}`};
-  else d.result = {wp: ow, judge:'right', quote: sg.verdict(nm(ow), false), stamp:'UPHELD', terms:`${vt(d, ow, by)} Per the appeal, ${nm(by)} also has to: ${d.appeal.penalty}.`, ref:`Appeal failed ${tally} · Case #${d.no}`};
+  if (wp === by) d.result = {wp: by, judge:'supreme', quote: sg.verdict(nm(by), true), stamp:'OVERTURNED', terms: vt(d, by, ow), ref:`Appeal granted ${tally} · Case #${d.no}`};
+  else d.result = {wp: ow, judge:'supreme', quote: sg.verdict(nm(ow), false), stamp:'UPHELD', terms:`${vt(d, ow, by)} Per the appeal, ${nm(by)} also has to: ${d.appeal.penalty}.`, ref:`Appeal failed ${tally} · Case #${d.no}`};
   d.appealed = true; d.mode = 'contract';
  }
  d.phase = 'verdict';
@@ -1333,7 +1356,7 @@ async function renderMatch() {
  $('scene').className = 'scene court'; $('howPop').hidden = true;
  $('nYou').textContent = 'You'; $('nThem').textContent = nm(o);
  vsAvatars([o]);
- $('mJudge').innerHTML = JD.svg(judgeOf(d));
+ $('mJudge').innerHTML = JD.svg(judgeOf(d)); setBench(judgeOf(d), d);
  $('topic').textContent = d.mode === 'appeal' || d.appeal?.by && d.phase === 'verdict' ? `Appeal: ${d.q}` : d.q;
  const done = completed(d), key = 'ss_seen_' + row.id + '_' + (d.matchNo || 1);
  let seen = Math.min(LS.get(key, 0), done.length);
@@ -1787,7 +1810,7 @@ function ffaRanking(d) {
 function resolveFFA(d) {
  const r = d.rounds[0]; if (!d.players.every(p => has(r, p))) return;
  const rk = ffaRanking(d), wp = rk[0], lp = rk[rk.length - 1];
- d.result = {wp, lp, ranking: rk, judge: 'right', stamp: 'VERDICT', quote: `Last place: ${nm(lp)}. Court is adjourned.`, terms: ffaTerms(d, wp, lp), ref: `Re: “${d.q}” · Case #${d.no} · ${d.players.length} players`};
+ d.result = {wp, lp, ranking: rk, judge: caseJudge(d), stamp: 'VERDICT', quote: `Last place: ${nm(lp)}. Court is adjourned.`, terms: ffaTerms(d, wp, lp), ref: `Re: “${d.q}” · Case #${d.no} · ${d.players.length} players`};
  d.phase = 'verdict';
 }
 function ffaDocHTML(d) {
@@ -1801,7 +1824,7 @@ function ffaDocHTML(d) {
   <div class="cf-no">CASE #${esc(d.no)}</div><div class="cf-court">${esc(h.name || 'Court')}</div><div class="ffa-list">${chips}</div>
   <dl class="cf-f"><dt>The dispute</dt><dd>${esc(d.q)}</dd><dt>The trial</dt><dd>${gameName(d.game)} · ${how}</dd></dl>
   ${ffaOutcomeHTML(d)}
-  <div class="cf-foot"><div class="cf-fine">Everyone plays once, on their own time. Ties go to whoever played first. Group rulings are final. Just for fun, not legally binding.</div><div class="cf-sticky">${JD.svg('right')}<div><b>Presiding</b>Judge I.M. Wright<i>"Order in the court!"</i></div></div></div>
+  <div class="cf-foot"><div class="cf-fine">Everyone plays once, on their own time. Ties go to whoever played first. Group rulings are final. Just for fun, not legally binding.</div><div class="cf-sticky">${JD.svg(caseJudge(d))}<div><b>Presiding</b>${esc(JD.list[caseJudge(d)].name)}<i>"Order in the court!"</i></div></div></div>
   <div class="cf-sigs" style="grid-template-columns:repeat(2,minmax(0,1fr))">${sigs}</div></div>`;
 }
 function openGroupCase(r) {
@@ -1826,7 +1849,7 @@ async function ffaReject() {
 }
 async function renderGroupMatch(row) {
  const d = row.data, g = d.game, r = d.rounds[0];
- showBoard(false);
+ showBoard(false); setBench(caseJudge(d));
  $('scene').className = 'scene court'; $('howPop').hidden = true;
  $('nYou').textContent = 'You'; $('nThem').textContent = `${d.players.length - 1} other${d.players.length === 2 ? '' : 's'}`;
  $('pYou').innerHTML = ''; $('pThem').innerHTML = ''; vsAvatars(d.players.filter(p => p !== me.id));
@@ -1896,7 +1919,7 @@ async function playGroupReveal(d) {
 }
 function renderGroupVerdict(d) {
  const r = d.result, rk = r.ranking, rd = d.rounds[0];
- $('vJudge').innerHTML = JD.svg('right'); $('vQuote').textContent = `I.M. Wright: “${r.quote}”`;
+ { const gk = JD.list[r.judge] ? r.judge : 'right'; $('vJudge').innerHTML = JD.svg(gk); $('vQuote').textContent = `${JD.list[gk].short}: “${r.quote}”`; }
  $('vWin').textContent = nm(r.wp); $('vTerms').textContent = r.terms; $('vRef').textContent = r.ref;
  const st = $('stamp'); st.textContent = 'VERDICT'; st.style.animation = 'none'; void st.offsetWidth; st.style.animation = '';
  $('vBrag').innerHTML = `<ol class="rank">${rk.map((p, i) => `<li class="${i === 0 ? 'first' : i === rk.length - 1 ? 'last' : ''}"><span>${i + 1}. ${esc(nm(p))}${p === me.id ? ' (you)' : ''}</span><span>${fmtMove(d.game, rd.picks[p])}</span></li>`).join('')}</ol>`;

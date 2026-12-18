@@ -51,3 +51,19 @@ Prompt (with {suit}/{description} swapped): "A single cartoon {suit} playing car
 - spade: glossy deep charcoal black spade shape with a short flared stem
 - club: glossy deep charcoal black club shape with three round lobes and a short flared stem
 Green keyed out → img/suit-*.webp (256px). Face cards use avatars (J pepper, Q strawberry, K banana), Ace uses ev-scales.
+
+## Judges (2026-12-18)
+Phoenix 1.0, Illustration style, Fast, Small, 10 tokens each. Generated on a magenta background (two judges are green), keyed out, cropped chest-up → img/judges/{right,taste,chores,idk,supreme}.webp.
+Negative: text, letters, words, multiple characters, two characters, full body, legs, cropped head, cut off wig, background scenery, courtroom, desk, podium, realistic photo, human skin
+Template: "Glossy 3D cartoon mobile game character, a cute {veg} character as a courtroom judge, {face}, wearing a traditional white British judge's wig with neat rolled curls on the sides{extra}, black judge's robe with a white collar and black tie, holding a small wooden gavel in one hand and raising the other open cartoon hand, shown from the chest up, facing forward, whole wig and head visible with space above, chunky clean shapes, thick dark navy outline, centered, isolated on a plain solid bright magenta background"
+- right (I.M. Wright): orange butternut squash with a short green stem on top / round gold-rimmed glasses, one eyebrow raised, stern but fair look
+- taste (Matt R. O'Taste): dark green acorn squash with deep ridges and an orange patch, short brown stem on top / smug half-closed eyes and a confident little smile, a gold monocle on one eye
+- chores (O.R. Derr): tall bright green zucchini / furious furrowed eyebrows and a wide open shouting mouth, very loud and strict
+- idk (I.D. Kare): pale yellow spaghetti squash / droopy sleepy half-closed eyes, mid-yawn, bored and unbothered / extra: the wig slightly crooked
+- supreme (The Supreme Gourd): big round orange pumpkin with a curly green stem / wise, regal and stern, bushy white eyebrows / extra: a small shiny gold crown on top of the wig, gold trim on the robe
+Nameplates are drawn in code (no AI text).
+
+## Appeals courtroom (2026-12-18)
+Phoenix 1.0, Illustration style, 9:16, quantity 2 (picked #1), ~20 tokens. Floor glitch inpainted → img/court-appeals.webp (720x1280).
+Negative: people, characters, judges, figures, animals, text, letters, words, audience, jury box, tilted, perspective from the side, blurry, realistic photo
+"Empty grand supreme court of appeals interior, glossy 3D cartoon mobile game style, straight-on symmetrical front view, one long wide raised dark wood judges' bench with gold trim spanning the middle of the image, three tall empty judge chairs behind the bench, the center chair taller with a gold crown crest, a big golden scales of justice emblem on the front of the bench, tall white marble columns, rich royal purple velvet drapes with gold fringe, warm spotlights from above, grand golden dome hints at the top, polished checkered marble floor in the foreground, rich warm lighting, clean and bright, no people"
