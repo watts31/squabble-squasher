@@ -1221,7 +1221,6 @@ async function gavelSwing(side, loserHand) {
  const pf = document.createElement('img'); pf.className = 'puff'; pf.src = 'img/puff.webp'; pf.alt = '';
  pf.style.left = (hr.left + hr.width / 2 - sr.left) + 'px'; pf.style.top = (hr.top + hr.height * .45 - sr.top) + 'px';
  sc.appendChild(pf); setTimeout(() => pf.remove(), 1200);
- im.style.left = (hr.left + hr.width / 2 - sr.left) + 'px'; im.className = 'impact'; void im.offsetWidth; im.classList.add('go');
  sc.classList.remove('shake'); void sc.offsetWidth; sc.classList.add('shake');
  await wait(420);
 }
