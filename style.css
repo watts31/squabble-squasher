@@ -685,3 +685,21 @@ details.card{border-width:1.5px;border-color:#2a3550;box-shadow:none;background:
 .qdBtn.wait{background:#243047;color:var(--muted)}
 @keyframes objPulse{to{transform:scale(1.03)}}
 @media (prefers-reduced-motion:reduce){.objFx{animation:none}}
+
+/* Objection! v2: hands angle up with a gap; whole-scene states */
+.hand.point .himg{transform:rotate(34deg);transform-origin:50% 85%}
+.hand.you.point{translate:-16% 0}.hand.them.point{translate:16% 0}
+.hand.point.jab .himg{animation:jab2 .35s cubic-bezier(.3,1.6,.5,1) forwards}
+@keyframes jab2{0%{transform:rotate(34deg)}45%{transform:rotate(40deg) translateY(-30px) scale(1.12)}100%{transform:rotate(38deg) translateY(-12px) scale(1.05)}}
+.scene::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;opacity:0;transition:opacity .25s,background .1s}
+.scene.qdWait::after{opacity:1;background:rgba(6,9,16,.55)}
+.scene.qdGo::after{opacity:1;background:radial-gradient(circle at 50% 45%,rgba(210,59,46,0) 30%,rgba(210,59,46,.55) 100%);animation:goFlash .45s ease-out}
+@keyframes goFlash{0%{background:rgba(255,240,200,.85)}100%{}}
+.scene.qdIdle,.scene.qdWait,.scene.qdGo{cursor:pointer;touch-action:manipulation}
+.call .cue.small{font-size:clamp(26px,8vw,40px);text-align:center;line-height:1.1}
+.call .cue small{display:block;font-size:.55em;color:#ffcf9e;margin-top:6px;-webkit-text-stroke:2px #2a1c16}
+.call .cue.go{font-size:clamp(38px,11.5vw,60px);text-align:center;line-height:1.02;color:#fff;animation:pop .35s cubic-bezier(.3,1.6,.5,1),cueShake .5s ease-in-out .35s 2}
+@keyframes cueShake{25%{transform:rotate(-3deg)}75%{transform:rotate(3deg)}}
+.scene.qdIdle .call span{animation:pop .45s cubic-bezier(.3,1.6,.5,1),breathe 1.6s ease-in-out .5s infinite}
+@keyframes breathe{50%{transform:scale(1.05)}}
+.qdBtn.go{font-size:28px}
