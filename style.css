@@ -621,3 +621,10 @@ button img,button svg,.item svg{pointer-events:none}
 .labGrid button i .gico{width:36px;height:36px}
 .cicon{background:var(--soft)!important}
 .cicon .gico{width:34px;height:34px}
+
+/* game picker with icons */
+.gopt{align-items:center}
+.gtile{flex:none;width:48px;height:48px;border-radius:12px;background:var(--soft);border:2.5px solid var(--line);display:grid;place-items:center;font-style:normal}
+.gtile .gico{width:36px;height:36px}
+.gtile .gico.e{font-size:28px;width:auto;height:auto}
+.gopt.on .gtile{background:#0e1320;border-color:#2a1c16;box-shadow:0 0 0 2px var(--gold)}

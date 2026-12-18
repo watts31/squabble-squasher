@@ -696,7 +696,7 @@ function renderDraft() {
  if (!pending.typePicked) t.type = guessType(t);
  $('types').innerHTML = TYPES.map(k => { const j = JD.list[k]; return `<button class="opt${t.type === k ? ' on' : ''}" data-k="${k}"><span class="jm">${JD.svg(k)}</span><div><b>${j.type}</b><span>${j.blurb}. Judge: ${esc(j.short)}</span></div></button>`; }).join('');
  $('stakes').innerHTML = STAKES.map(([k, n, s]) => `<button class="opt${t.stake === k ? ' on' : ''}" data-k="${k}"><i class="dot"></i><div><b>${n}</b><span>${s}</span></div></button>`).join('');
- $('games').innerHTML = GAMES.map(([k, n, s, ok]) => `<button class="opt${t.game === k ? ' on' : ''}" data-k="${k}"${ok ? '' : ' disabled'}><i class="dot"></i><div><b>${n}</b><span>${s}</span></div></button>`).join('');
+ $('games').innerHTML = GAMES.map(([k, n, s, ok]) => `<button class="opt gopt${t.game === k ? ' on' : ''}" data-k="${k}"${ok ? '' : ' disabled'}><i class="gtile">${gIcon(k)}</i><div><b>${n}</b><span>${s}</span></div></button>`).join('');
  $('customWrap').style.display = t.stake === 'custom' ? 'block' : 'none';
  $('toContract').textContent = am ? 'Review the new terms' : 'Write up the contract';
 }
@@ -706,7 +706,7 @@ function renderGroupDraft() {
  $('q').value = t.q; $('custom').value = t.custom;
  const ST = [['loser_does','Last place does it','Chores and errands: lowest score handles it.'],['loser_picks','Last place picks','Nobody wants to decide? Last place has to.'],['winner_picks','Winner picks','Top score gets the final say.'],['custom','Custom terms','Write your own stakes for last place.']];
  $('stakes').innerHTML = ST.map(([k, n, x]) => `<button class="opt${t.stake === k ? ' on' : ''}" data-k="${k}"><i class="dot"></i><div><b>${n}</b><span>${x}</span></div></button>`).join('');
- $('games').innerHTML = GAMES.filter(g => g[0] !== 'rps').map(([k, n, x]) => `<button class="opt${t.game === k ? ' on' : ''}" data-k="${k}"><i class="dot"></i><div><b>${n}</b><span>${x}</span></div></button>`).join('');
+ $('games').innerHTML = GAMES.filter(g => g[0] !== 'rps').map(([k, n, x]) => `<button class="opt gopt${t.game === k ? ' on' : ''}" data-k="${k}"><i class="gtile">${gIcon(k)}</i><div><b>${n}</b><span>${x}</span></div></button>`).join('');
  $('customWrap').style.display = t.stake === 'custom' ? 'block' : 'none';
  $('toContract').textContent = 'Write up the group case';
 }
