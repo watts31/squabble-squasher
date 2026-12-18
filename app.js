@@ -246,7 +246,8 @@ async function fetchAll() {
  const [{data: rv, error: e1}, {data: sq, error: e2}] = await Promise.all([
   sb.from('rivalries').select('*').order('created_at', {ascending:false}),
   sb.from('squabbles').select('*').order('updated_at', {ascending:false}).limit(200)]);
- if (e1 || e2) { toast('Could not load: ' + (e1 || e2).message); return; }
+ if (e1 || e2) { if (isNet(e1 || e2)) { netDown = true; netBar(); } else toast('Could not load: ' + (e1 || e2).message); return; }
+ if (netDown && !pendingSends) { netDown = false; netBar(); }
  rivals = rv; rows = sq;
  rivals.unshift(practiceRiv()); Object.assign(names, BOT_NAMES);
  await fetchHouses();
@@ -256,7 +257,7 @@ async function fetchAll() {
 async function fetchHouses() {
  houses = [practiceHouse()];
  const [{data: hs, error: e1}, {data: ms, error: e2}] = await Promise.all([sb.from('households').select('*'), sb.from('household_members').select('*')]);
- if (e1 || e2) { if (!/does not exist|schema cache|relation/i.test((e1 || e2).message)) toast('Could not load courts: ' + (e1 || e2).message); return; }
+ if (e1 || e2) { if (!/does not exist|schema cache|relation/i.test((e1 || e2).message) && !isNet(e1 || e2)) toast('Could not load courts: ' + (e1 || e2).message); return; }
  for (const h of hs || []) houses.push({...h, members: (ms || []).filter(m => m.household === h.id).sort((a, b) => (a.joined_at || '').localeCompare(b.joined_at || '')).map(m => m.member)});
 }
 const house = () => houses.find(h => h.id === curHouse) || null;
@@ -298,7 +299,7 @@ async function insertRow(d) {
  if (d.ffa) {
   if (d.house === PH) { const row = {id: 'p-' + Date.now(), household: PH, rivalry: null, data: d, status: d.phase, version: 1, updated_at: new Date().toISOString(), created_at: new Date().toISOString()};
    rows.unshift(row); savePractice(); botTick(row.id); return row; }
-  const {data, error} = await sb.from('squabbles').insert({household: d.house, data: d, status: d.phase, version: 1}).select().single();
+  const {data, error} = await netInsert({household: d.house, data: d, status: d.phase, version: 1});
   if (error) { toast('Could not file: ' + error.message); return null; }
   upsertRow(data, true); return data;
  }
@@ -306,20 +307,38 @@ async function insertRow(d) {
   const row = {id: 'p-' + Date.now(), rivalry: PRACTICE, data: d, status: d.phase, version: 1, updated_at: new Date().toISOString()};
   rows.unshift(row); savePractice(); botTick(row.id); return row;
  }
- const {data, error} = await sb.from('squabbles').insert({rivalry: curRiv, data: d, status: d.phase, version: 1}).select().single();
+ const {data, error} = await netInsert({rivalry: curRiv, data: d, status: d.phase, version: 1});
  if (error) { toast('Could not send: ' + error.message); return null; }
  upsertRow(data, true); return data;
 }
+const stableJSON = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((o, k2) => (o[k2] = x[k2], o), {}) : x);
+/* insert that survives a dropped signal: waits, then checks it didn't already land before retrying */
+async function netInsert(rec) {
+ rec.data.nonce = rec.data.nonce || Math.random().toString(36).slice(2) + Date.now().toString(36);
+ for (let tries = 0; ; tries++) {
+  const res = await sb.from('squabbles').insert(rec).select().single();
+  if (!res.error || !isNet(res.error) || tries > 50) return res;
+  await offlineWait();
+  const {data: got} = await sb.from('squabbles').select('*').eq('data->>nonce', rec.data.nonce).limit(1);
+  if (got && got.length) return {data: got[0], error: null};
+ }
+}
 async function mutate(id, fn) {
  if (isPractice(id)) return localUpdate(id, fn);
- for (let i = 0; i < 4; i++) {
-  const row = i ? await fetchRow(id) : get(id);
+ let sent = null; // what we tried to save when the signal dropped
+ for (let i = 0, net = 0; i < 4; i++) {
+  let row;
+  try { row = i ? await fetchRow(id) : get(id); }
+  catch (e) { if (isNet(e) && net++ < 50) { await offlineWait(); i--; continue; } toast('Could not load: ' + e.message); return null; }
   if (!row) return null;
+  if (sent && row.version === sent.v && stableJSON(row.data) === stableJSON(sent.d)) return row; // it landed before the drop
+  sent = null;
   const d = clone(row.data);
   if (fn(d) === false) return null;
   const {data, error} = await sb.from('squabbles')
    .update({data: d, version: row.version + 1, status: d.phase, updated_at: new Date().toISOString()})
    .eq('id', id).eq('version', row.version).select();
+  if (error && isNet(error) && net++ < 50) { sent = {v: row.version + 1, d}; await offlineWait(); i = 0; continue; }
   if (error) { toast('Could not save: ' + error.message); return null; }
   if (data && data.length) { upsertRow(data[0], true); return data[0]; }
  }
@@ -466,8 +485,38 @@ async function acceptInvite(code) {
 }
 document.addEventListener('visibilitychange', async () => {
  if (document.visibilityState !== 'visible' || !sb || !me) return;
- try { await fetchAll(); refreshView(cur); } catch {}
+ try { await fetchAll(); subscribe(); refreshView(cur); } catch {}
 });
+
+/* ---------- connection ---------- */
+let netDown = false, pendingSends = 0, netWaiters = [], netPoll = null;
+const isNet = e => !navigator.onLine || /failed to fetch|networkerror|load failed|network request failed|network connection|timed? ?out|fetch failed/i.test(String(e && (e.message || e)));
+function netBar() {
+ const b = $('netBar'), show = netDown || !navigator.onLine;
+ b.classList.toggle('on', show);
+ b.textContent = pendingSends ? 'No signal. Your move will send when you reconnect, so keep the app open.' : "No signal. You're seeing the last update.";
+}
+async function netProbe() {
+ if (!navigator.onLine || !sb) return false;
+ try { const {error} = await sb.from('profiles').select('id').limit(1); return !error || !isNet(error); } catch { return false; }
+}
+function netCheck() {
+ clearTimeout(netPoll);
+ netProbe().then(ok => {
+  if (!ok) { netPoll = setTimeout(netCheck, navigator.onLine ? 4000 : 15000); return; }
+  const had = pendingSends, w = netWaiters; netWaiters = []; netDown = false; netBar();
+  w.forEach(r => r());
+  if (me) (async () => { try { await fetchAll(); subscribe(); refreshView(cur); } catch {} })();
+  toast(had ? 'Back online. Sending your move…' : 'Back online');
+ });
+}
+async function offlineWait() {
+ pendingSends++; netDown = true; netBar();
+ await new Promise(r => { netWaiters.push(r); clearTimeout(netPoll); netPoll = setTimeout(netCheck, navigator.onLine ? 2500 : 15000); });
+ pendingSends--; netBar();
+}
+addEventListener('offline', () => { netDown = true; netBar(); clearTimeout(netPoll); netPoll = setTimeout(netCheck, 15000); });
+addEventListener('online', () => { clearTimeout(netPoll); netPoll = setTimeout(netCheck, 600); });
 
 /* ---------- main page ---------- */
 function renderRivals() {
