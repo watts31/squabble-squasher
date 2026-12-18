@@ -866,3 +866,10 @@ details.card{border-width:1.5px;border-color:#2a3550;box-shadow:none;background:
 .stage .namePlate.side i{font-size:clamp(4.5px,1.25vw,6px);letter-spacing:.08em}
 .stage .namePlate.side b{font-size:clamp(7.5px,2.2vw,10px);max-width:80%}
 .stage .namePlate.side.l{left:17%}.stage .namePlate.side.r{left:83%}
+/* keep announcements below the judge's nameplate: sit them in the gap above the hands */
+.scene .call{inset:auto 0 18% 0;height:32%;align-items:center}
+.scene.hasTray .call{bottom:24%}
+/* High Card: keep the deck below the nameplate */
+.cardSpot{top:73%}
+.cardSpot .cardFace{width:100px;height:169px}
+.cardSpot .cardFace.shown .pcard{width:100px}
