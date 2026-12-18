@@ -94,7 +94,7 @@ function setBench(k, d) {
  st.classList.toggle('appeal', ap);
  if (!bg.src.endsWith(bgSrc)) bg.src = bgSrc;
  if (!im.src.endsWith(JD.src(k))) im.src = JD.src(k);
- const plate = (key, cls) => key === 'supreme' ? '<i>Court of Appeals</i><b>The Supreme Gourd</b>' : `<i>${cls ? 'Associate' : 'Presiding'}</i><b>Judge ${esc(JD.list[key].short)}</b>`;
+ const plate = (key, cls) => key === 'supreme' ? '<i>Court of Appeals</i><b>Supreme Gourd</b>' : `<i>${cls ? 'Associate Judge' : 'Judge'}</i><b>${esc(JD.list[key].short)}</b>`;
  np.className = 'namePlate' + (ap ? ' gold' : ''); np.innerHTML = plate(k);
  st.querySelectorAll('.sideJudge,.namePlate.side').forEach(e => e.remove());
  if (ap && d) {
