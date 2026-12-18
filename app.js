@@ -19,6 +19,8 @@ const GAMES = [['rps','Rock Paper Scissors','Best of 3, dramatic reveal',1],['qd
  ['tap','Tap Frenzy','Most taps in 10 seconds',1],['mem','Recall','Repeat the evidence pattern. Longest wins',1],['egg','Rotten Egg','Pick an egg. Most points wins, rotten scores 0',1],['card','High Card','Draw a card. Highest wins',1]];
 const HOW = {rps:'Make your pick.', qd:'Tap to start, wait for DRAW!, then tap as fast as you can. Tapping early is a foul.', bar:'Tap Aim, then tap Throw when the crosshair is over the bullseye. It keeps moving, so time it!',
  tap:'Tap Start, then tap the button as many times as you can in 10 seconds.', mem:'Watch the evidence light up, then tap it back in the same order. It grows by one each time.', egg:'Pick one egg. Some are worth more points. One might be rotten!', card:'Draw one card. Highest card wins. Aces are high.'};
+const GAME_ART = {rps:'img/hand-fist.webp', bar:'img/target.webp', mem:'img/icon-recall.webp'};
+const gIcon = k => GAME_ART[k] ? `<img class="gico" src="${GAME_ART[k]}" alt="">` : `<span class="gico e">${GAME_ICON[k] || '🎲'}</span>`;
 const GAME_ICON = {rps:'✊', qd:'👉', bar:'🎯', tap:'👆', mem:'📜', egg:'🥚', card:'🃏'};
 const HIGH_WINS = {tap:1, mem:1, egg:1, card:1};
 const CARD = v => (['','','2','3','4','5','6','7','8','9','10','J','Q','K','A'][v] || v) + (v % 2 ? '♥' : '♠');
@@ -648,7 +650,7 @@ $('leaveHouse').onclick = async () => {
 };
 
 /* ---------- game lab: straight to the game, nothing saved ---------- */
-function renderLab() { $('labGrid').innerHTML = GAMES.map(([k, n]) => `<button data-lab="${k}"><i>${GAME_ICON[k]}</i><span>${esc(n)}</span></button>`).join(''); }
+function renderLab() { $('labGrid').innerHTML = GAMES.map(([k, n]) => `<button data-lab="${k}"><i>${gIcon(k)}</i><span>${esc(n)}</span></button>`).join(''); }
 $('labGrid').onclick = e => { const b = e.target.closest('[data-lab]'); if (b) startLab(b.dataset.lab); };
 function startLab(g) {
  stopMinigames();
@@ -771,7 +773,7 @@ function caseCard(x, withVs) {
  const extra = d.phase === 'verdict' && d.result.stamp !== 'VERDICT' ? ` · ${d.result.stamp.toLowerCase()}` : '';
  const detail = d.phase === 'verdict' ? `${d.result.wp === me.id ? 'You won' : esc(nm(d.result.wp)) + ' won'}${extra}` : esc(s.t);
  return `<button class="case ${kind}" data-id="${x.id}"><span class="ctab">#${esc(d.no)}</span>
-  <span class="cicon">${GAME_ICON[g]}</span>
+  <span class="cicon">${gIcon(g)}</span>
   <span class="cbody"><b>${esc(d.q)}</b><span>${withVs ? 'vs ' + esc(nm(otherOf(r))) + ' · ' : ''}${detail}${tally}</span><small>${esc(gameName(g))} · ${whenStr(d.phase === 'verdict' ? x.updated_at : (x.created_at || x.updated_at))}</small>${d.phase === 'verdict' ? `<span class="cview" data-view="${x.id}">📄 View case file</span>` : ''}</span>
   <span class="cstamp">${stamp}</span></button>`;
 }
@@ -1540,7 +1542,7 @@ function groupCard(x) {
  if (d.phase === 'verdict') { kind = d.result.wp === me.id ? 'won' : d.result.lp === me.id ? 'lost' : 'wait'; stamp = d.result.wp === me.id ? 'WON' : d.result.lp === me.id ? 'LAST' : 'SAFE'; }
  else if (d.phase === 'rejected') { kind = 'torn'; stamp = 'TORN UP'; }
  else if (s.hot) { kind = 'hot'; stamp = 'YOUR MOVE'; } else { kind = 'wait'; stamp = 'PENDING'; }
- return `<button class="case ${kind}" data-id="${x.id}"><span class="ctab">#${esc(d.no)}</span><span class="cicon">${GAME_ICON[g]}</span>
+ return `<button class="case ${kind}" data-id="${x.id}"><span class="ctab">#${esc(d.no)}</span><span class="cicon">${gIcon(g)}</span>
   <span class="cbody"><b>${esc(d.q)}</b><span>${d.players.length} players · ${esc(s.t)}</span><small>${esc(gameName(g))} · ${whenStr(d.phase === 'verdict' ? x.updated_at : (x.created_at || x.updated_at))}</small>${d.phase === 'verdict' ? `<span class="cview" data-view="${x.id}">📄 View case file</span>` : ''}</span><span class="cstamp">${stamp}</span></button>`;
 }
 function nextHouseCaseNo(hid) {
@@ -1749,7 +1751,7 @@ function renderProfile() {
  $('setSound').classList.toggle('on', SFX.isOn()); $('setSound').setAttribute('aria-checked', SFX.isOn());
  $('setExit').classList.toggle('on', LS.get('ss_askexit', true)); $('setExit').setAttribute('aria-checked', LS.get('ss_askexit', true));
  const dg = LS.get('ss_defgame', 'rps');
- $('setGame').innerHTML = GAMES.map(([k, n]) => `<option value="${k}"${k === dg ? ' selected' : ''}>${GAME_ICON[k]} ${n}</option>`).join('');
+ $('setGame').innerHTML = GAMES.map(([k, n]) => `<option value="${k}"${k === dg ? ' selected' : ''}>${n}</option>`).join('');
 }
 /* ---------- push notifications ---------- */
 const pushOK = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;

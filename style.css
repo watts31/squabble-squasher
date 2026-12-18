@@ -614,3 +614,10 @@ button img,button svg,.item svg{pointer-events:none}
 .hand.stackh.them .pileimg{transform:none}
 .pileimg.grow{animation:pileGrow .16s ease-out}
 @keyframes pileGrow{0%{transform:translateY(-5px) scaleY(1.04)}100%{transform:none}}
+
+/* game icons: art where we have it */
+.gico{display:block;width:34px;height:34px;object-fit:contain;filter:drop-shadow(1.2px 0 0 #0e1320) drop-shadow(-1.2px 0 0 #0e1320) drop-shadow(0 1.2px 0 #0e1320) drop-shadow(0 -1.2px 0 #0e1320)}
+.gico.e{width:auto;height:auto;font-size:26px;line-height:1;filter:none;font-style:normal}
+.labGrid button i .gico{width:36px;height:36px}
+.cicon{background:var(--soft)!important}
+.cicon .gico{width:34px;height:34px}
