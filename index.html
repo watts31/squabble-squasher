@@ -80,9 +80,9 @@
   <div id="needsYou"></div>
   <div class="card pushNudge" id="pushNudge" hidden><b>🔔 Get a heads-up when it's your move</b><span>We'll ping you when someone sends terms, plays, appeals, or the verdict comes in.</span><div style="display:flex;gap:8px;margin-top:10px"><button class="btn teal" id="pushYes" style="flex:1">Turn on</button><button class="btn ghost" id="pushNo" style="flex:1">Not now</button></div></div>
   <div id="pins"></div>
-  <div class="sec">Your dockets</div>
+  <div class="sec" id="docketsHead">Your dockets</div>
   <div id="rivalList"></div>
-  <div class="sec">Your courts</div>
+  <div class="sec" id="courtsHead">Your courts</div>
   <div id="houseList"></div>
   <div class="card" id="newHouse" hidden>
    <label class="l" for="houseName">Name your court</label>
@@ -91,8 +91,7 @@
    <p class="note" style="text-align:left;margin:8px 0 0">Families, roommates, friend groups: name it whatever you like.</p>
    <p class="err" id="houseErr"></p>
   </div>
-  <button class="btn ghost" id="houseBtn" style="width:100%;margin-bottom:12px">Start a court</button>
-  <button class="btn teal" id="inviteBtn" style="width:100%">Invite someone</button>
+  <div class="actRow"><button class="btn outline" id="houseBtn">＋ Start a court</button><button class="btn outline" id="inviteBtn">＋ Invite</button></div>
   <div class="card" id="invite" style="display:none;margin-top:12px">
    <label class="l">Invite link ready</label>
    <p style="margin:0 0 12px">Send this to the person you want to squabble with. Once they sign up, you're connected.</p>

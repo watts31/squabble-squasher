@@ -22,3 +22,7 @@ Bailiff replaced with Eggplant Law Student (user pick). Prompt:
 "Close-up avatar portrait of a cute cartoon eggplant character, the entire head is one glossy deep purple eggplant with purple skin everywhere including the whole face, a green leafy calyx cap on top, dressed as a juror in a mustard cardigan over a collared shirt with round glasses, ...(template)..., wide toothy grin and one raised eyebrow, full of personality, ..."
 Negative adds: human face, skin-colored face, peach skin, human ears, human nose, police, uniform.
 Original: Downloads/squasher-avatar-eggplant-lawstudent.jpg
+
+## Bailiff Bob (bot) avatar (2026-12-18)
+"Close-up avatar portrait of a cute cartoon little robot character dressed as a courtroom bailiff, rounded slate-blue metal robot head with a friendly glowing screen face showing big cartoon eyes and a smile, small antenna on top, navy bailiff cap with a gold badge, ...(template)..., cheerful and eager to help, ..."
+Original: Downloads/squasher-avatar-bob.jpg. Cutout script: avcut.py (flood mode). Clerk Carla uses avocado, Juror Jim uses tomato.

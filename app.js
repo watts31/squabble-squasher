@@ -539,6 +539,32 @@ addEventListener('offline', () => { netDown = true; netBar(); clearTimeout(netPo
 addEventListener('online', () => { clearTimeout(netPoll); netPoll = setTimeout(netCheck, 600); });
 
 /* ---------- main page ---------- */
+// what the judge announces, most urgent first
+function heroLine(n, live) {
+ if (n) return {b: `${n} squabble${n === 1 ? '' : 's'} need${n === 1 ? 's' : ''} you`, s: 'Court is waiting on your move.', go: 'bench'};
+ const pins = rows.filter(x => x.data.phase === 'verdict' && x.data.pin && x.data.pin.status !== 'done' && (x.data.players || []).includes(me.id));
+ const owedClaimed = pins.filter(x => x.data.result.wp === me.id && x.data.pin.status === 'claimed');
+ const owed = pins.filter(x => x.data.result.wp === me.id && x.data.pin.status !== 'claimed');
+ const iOwe = pins.filter(x => debtorOf(x.data) === me.id && x.data.pin.status !== 'claimed');
+ const terms = x => { const t = String(x.data.result.terms || '').trim(); return `“${esc(/[.!?]$/.test(t) ? t : t + '.')}”`; };
+ if (owedClaimed.length) { const x = owedClaimed[0]; return {b: `${esc(nm(debtorOf(x.data)))} says they paid up`, s: `${terms(x)} Did they? Confirm it below.`, go: 'pins'}; }
+ if (owed.length) { const x = owed[0];
+  return owed.length === 1 ? {b: `${esc(nm(debtorOf(x.data)))} still owes you`, s: `${terms(x)} The court has not forgotten.`, go: 'pins'}
+   : {b: `${owed.length} stakes still owed to you`, s: 'The court has not forgotten. See your pinned stakes.', go: 'pins'}; }
+ if (iOwe.length) { const x = iOwe[0];
+  return {b: `You still owe ${esc(nm(x.data.result.wp))}`, s: `${terms(x)} The court is watching.`, go: 'pins'}; }
+ if (!live.length) return {b: 'Welcome to court', s: 'Practice with Bailiff Bob, or invite someone to open a real docket.', quiet: true};
+ let brag = null;
+ for (const r of live) { if (r.blocked_by) continue; const st = rivalStats(r.id);
+  if (st && st.streak >= 2 && (!brag || st.streak > brag.n)) brag = {n: st.streak, me: st.streakWho === me.id, who: nm(otherOf(r))}; }
+ if (brag) return {b: 'Court is adjourned', s: brag.me ? `You're on a ${brag.n}-win streak against ${esc(brag.who)}.` : `${esc(brag.who)} has won ${brag.n} in a row. Time to even it up?`, quiet: true};
+ return {b: 'Court is adjourned', s: 'Nothing waiting on you. Start a new squabble?', quiet: true};
+}
+$('hero').onclick = () => {
+ const go = $('hero').dataset.go; if (!go) return;
+ const el = go === 'pins' ? $('pins') : $('needsYou');
+ el?.scrollIntoView({behavior: 'smooth', block: 'start'});
+};
 function renderRivals() {
  renderLab();
  $('pickRival').style.display = 'none';
@@ -551,10 +577,10 @@ function renderRivals() {
  const docketRows = hotRows.concat(activeRows.filter(x => !hotRows.includes(x)));
  const n = hotRows.length;
  const jk = 'right';
- $('hero').innerHTML = JD.svg(jk) + (n
-  ? `<div><b>${n} squabble${n === 1 ? '' : 's'} need${n === 1 ? 's' : ''} you</b><span>Court is waiting on your move.</span></div>`
-  : live.length ? `<div><b>Court is adjourned</b><span>Nothing waiting on you. Start a new squabble?</span></div>`
-  : `<div><b>Welcome to court</b><span>Practice with Bailiff Bob, or invite someone to open a real docket.</span></div>`);
+ const hero = heroLine(n, live);
+ $('hero').className = 'hero' + (hero.quiet ? ' quiet' : '') + (hero.go ? ' tap' : '');
+ $('hero').dataset.go = hero.go || '';
+ $('hero').innerHTML = JD.svg(jk) + `<div><b>${hero.b}</b><span>${hero.s}</span></div>`;
  const item = x => x.data.ffa ? groupCard(x) : caseCard(x, true);
  $('needsYou').innerHTML = docketRows.length ? `<div class="sec">On the bench${n ? ` <span class="dk">${n} need${n === 1 ? 's' : ''} you</span>` : ''}</div>` + docketRows.slice(0, 8).map(item).join('') : '';
  const card = r => {
@@ -566,7 +592,9 @@ function renderRivals() {
  };
  const pend = r => `<div class="item" style="cursor:default"><span class="lic"><i class="av wait">?</i></span><div style="flex:1"><b>Invite waiting</b><span>Code ${esc(r.invite_code)} · not accepted yet</span><div style="display:flex;gap:6px;margin-top:6px"><button class="link" data-copy="${esc(r.invite_code)}" style="padding:0">Copy link</button><button class="link" data-cancel="${r.id}" style="padding:0">Cancel</button></div></div></div>`;
  $('rivalList').innerHTML = live.map(card).join('') + open.map(pend).join('');
- $('inviteBtn').textContent = live.filter(r => !r.blocked_by).length > 1 ? 'Invite someone else' : 'Invite someone to squabble';
+ $('inviteBtn').textContent = '＋ Invite';
+ $('docketsHead').textContent = live.length === 1 ? 'Your docket' : 'Your dockets';
+ $('courtsHead').textContent = houses.length === 1 ? 'Your court' : 'Your courts';
  renderHouseList();
  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
  $('installTip').textContent = standalone ? '' : 'Tip: browser menu → "Install app" to put it on your home screen.';
@@ -1518,10 +1546,11 @@ const avColor = (h, pid) => AV_COLORS[Math.max(0, h.members.indexOf(pid)) % AV_C
 const pColor = pid => { if (pid === BOT) return '#4f6382'; let x = 0; for (const c of String(pid)) x = (x * 31 + c.charCodeAt(0)) >>> 0; return AV_COLORS[x % AV_COLORS.length]; };
 const AVATARS = [['tomato','Tomato Juror'],['eggplant','Eggplant Law Student'],['banana','Banana Judge'],['pepper','Pepper Lawyer'],['carrot','Carrot Reporter'],['broccoli','Broccoli Detective'],['strawberry','Strawberry Foreperson'],['avocado','Avocado Clerk'],['pineapple','Pineapple Sheriff'],['lemon','Lemon Prosecutor'],['onion','Onion Witness'],['potato','Potato Defendant']];
 const avs = {};   // person id -> avatar key
-const avOf = pid => { const k = pid === me?.id ? me.avatar : avs[pid]; return AVATARS.some(a => a[0] === k) ? k : null; };
+const BOT_AV = {[BOT]: 'bob', [BOT2]: 'avocado', [BOT3]: 'tomato'};
+const avOf = pid => { if (BOT_AV[pid]) return BOT_AV[pid]; const k = pid === me?.id ? me.avatar : avs[pid]; return AVATARS.some(a => a[0] === k) ? k : null; };
 const avFace = pid => { const k = avOf(pid); return k ? `<img src="img/av/${k}.webp" alt="">` : esc((nm(pid) || '?')[0].toUpperCase()); };
 const avI = (pid, col) => `<i class="av${avOf(pid) ? ' pic' : ''}" style="background:${col || pColor(pid)}">${avFace(pid)}</i>`;
-const lic = pid => `<span class="lic">${avI(pid)}${pid === BOT ? '<em class="botb">🤖</em>' : ''}</span>`;
+const lic = pid => `<span class="lic">${avI(pid)}</span>`;
 const licHouse = h => { const ms = h.members.filter(m => m !== me.id).slice(0, 3); const more = h.members.length - 1 - ms.length;
  return `<span class="lic stack n${ms.length}">${ms.map(m => avI(m, avColor(h, m))).join('')}${more > 0 ? `<i class="more">+${more}</i>` : ''}</span>`; };
 const houseRows = hid => rows.filter(r => r.household === hid);

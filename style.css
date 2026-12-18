@@ -648,3 +648,17 @@ button img,button svg,.item svg{pointer-events:none}
 .avOpt img{width:100%;max-width:64px;aspect-ratio:1;border-radius:50%;background:#2c3956;object-fit:cover}
 .avOpt.on{border-color:var(--gold);background:#3a2f18;color:var(--goldl);box-shadow:0 0 0 2px var(--gold)}
 .avOpt:active{transform:scale(.96)}
+
+/* ---------- calmer main page (Dec 18) ---------- */
+.mhdr h1{color:var(--goldl)}
+.hero.quiet{padding:8px 12px;border-width:1.5px;border-color:#2a3550;box-shadow:none;background:#151c2b}
+.hero.quiet .jimg{width:54px;margin:-4px 0 -6px}
+.hero.quiet b{font-size:17px}.hero.quiet span{font-size:13.5px;opacity:.8}
+.hero.tap{cursor:pointer}
+.item{border:1.5px solid #2a3550;box-shadow:none;background:#161d2c;border-radius:14px}
+.item.hot{border-color:var(--red)}
+.sec{font-size:17px;color:#c9d1e3;letter-spacing:.3px;margin:20px 0 8px}
+.actRow{display:flex;gap:8px}
+.btn.outline{flex:1;background:transparent;border:2px solid #3a4766;box-shadow:none;color:var(--goldl);font-size:17px;min-height:46px;padding:0 10px}
+.btn.outline:active{transform:scale(.98)}
+details.card{border-width:1.5px;border-color:#2a3550;box-shadow:none;background:#151c2b}
