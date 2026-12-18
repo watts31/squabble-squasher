@@ -483,6 +483,7 @@ async function afterSignIn(user, nameHint) {
   const r = await sb.from('profiles').insert({id: user.id, name}).select().single(); prof = r.data || {id: user.id, name};
  }
  me = {id: user.id, name: prof.name, avatar: prof.avatar || LS.get('ss_av_' + user.id, null)};
+ if (!prof.avatar && me.avatar && !pe) sb.from('profiles').update({avatar: me.avatar}).eq('id', me.id).then(() => {});   // picked before the avatar column existed
  await fetchAll();
  subscribe(); pushRefresh();
  if (location.search || location.hash) history.replaceState(history.state, '', location.pathname);
