@@ -1166,7 +1166,7 @@ async function renderMatch() {
  if (d.phase !== 'match') return openSquabble(cur);
  const g = d.game || 'rps';
  resetHands(g);
- showPanel(g); $('arena').hidden = g === 'bar'; $('lineup').hidden = true; showBoard(g === 'bar'); clearDarts();
+ showPanel(g); $('arena').hidden = g === 'bar'; $('lineup').hidden = true; showBoard(g === 'bar'); clearDarts(); requestAnimationFrame(fitStage);
  stopMinigames();
  const r = d.rounds[d.rounds.length - 1];
  const how = HOW[g];
@@ -1339,6 +1339,16 @@ $('qdBtn').addEventListener('pointerdown', e => {
   const ms = Math.max(1, Math.round(performance.now() - qd.t0)); qd.state = 'done'; b.className = 'qdBtn done'; b.textContent = `Your time: ${fmtMove('qd', ms)}`; b.disabled = true; SFX.bonk(); submitMove(ms);
  }
 });
+
+/* keep the judge in view when a game's controls make the courtroom view shorter */
+function fitStage() {
+ const sc = $('scene'), st = sc && sc.querySelector('.stage'), j = st && st.querySelector('.stageJudge'); if (!st || !j) return;
+ if (!j.complete) { j.onload = fitStage; return; }
+ st.style.bottom = '0px';
+ const need = st.offsetHeight * .43 + j.offsetHeight + 74, delta = Math.max(0, need - sc.clientHeight);
+ st.style.bottom = (-delta) + 'px';
+}
+addEventListener('resize', () => { if (screen === 'match') fitStage(); });
 
 /* ----- Bullseye ----- */
 function showBoard(on) { $('boardFx').hidden = !on; if (!on) clearDarts(); }
@@ -1581,7 +1591,7 @@ async function renderGroupMatch(row) {
  }
  if (d.phase !== 'match') return openSquabble(cur);
  resetHands(g);
- showPanel(g); $('arena').hidden = true; $('lineup').hidden = false; drawLineup(d, false); showBoard(false);
+ showPanel(g); $('arena').hidden = true; $('lineup').hidden = false; drawLineup(d, false); showBoard(false); requestAnimationFrame(fitStage);
  if (g === 'bar' && !has(r, me.id)) { $('lineup').hidden = true; showBoard(true); }
  stopMinigames();
  if (has(r, me.id)) {
