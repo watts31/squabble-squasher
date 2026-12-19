@@ -1285,7 +1285,12 @@ function finish(d) {
   else d.result = {wp: ow, judge:'supreme', quote: sg.verdict(nm(ow), false), stamp:'UPHELD', terms:`${vt(d, ow, by)} Per the appeal, ${nm(by)} also has to: ${d.appeal.penalty}.`, ref:`Appeal failed ${tally} · Case #${d.no}`};
   d.appealed = true; d.mode = 'contract';
  }
- d.phase = 'verdict';
+ d.phase = 'verdict'; autoPin(d);
+}
+// every real verdict gets pinned until the stake is honored (not the game lab or practice bots)
+function autoPin(d) {
+ if (d.lab || (d.players || []).some(p => BOTS.includes(p))) return;
+ d.pin = {by: 'auto', at: new Date().toISOString(), status: 'open'};
 }
 
 /* ---------- match ---------- */
@@ -1863,7 +1868,7 @@ function resolveFFA(d) {
  const r = d.rounds[0]; if (!d.players.every(p => has(r, p))) return;
  const rk = ffaRanking(d), wp = rk[0], lp = rk[rk.length - 1];
  d.result = {wp, lp, ranking: rk, judge: caseJudge(d), stamp: 'VERDICT', quote: `Last place: ${nm(lp)}. Court is adjourned.`, terms: ffaTerms(d, wp, lp), ref: `Re: “${d.q}” · Case #${d.no} · ${d.players.length} players`};
- d.phase = 'verdict';
+ d.phase = 'verdict'; autoPin(d);
 }
 function ffaDocHTML(d) {
  const h = houses.find(x => x.id === d.house) || {members: d.players};
@@ -1998,7 +2003,7 @@ $('pinBtn').onclick = async () => {
  const pinned = !!row.data.pin && row.data.pin.status !== 'done';
  const r = await mutate(cur, d => { if (d.phase !== 'verdict') return false; if (pinned) delete d.pin; else d.pin = {by: me.id, at: new Date().toISOString(), status: 'open'}; });
  if (!r) return;
- toast(pinned ? 'Unpinned.' : 'Pinned to your main page until it is honored.'); SFX.knock();
+ toast(pinned ? 'Unpinned. Settled it in person?' : 'Pinned to your main page until it is honored.'); SFX.knock();
  setPinBtn(r.data);
 };
 function renderPins() {
