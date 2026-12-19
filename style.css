@@ -873,3 +873,34 @@ details.card{border-width:1.5px;border-color:#2a3550;box-shadow:none;background:
 .cardSpot{top:73%}
 .cardSpot .cardFace{width:100px;height:169px}
 .cardSpot .cardFace.shown .pcard{width:100px}
+
+/* the OVERRULED stamp: generated frame, word in code, below the nameplate */
+.objFx.stamp{top:64%}
+.objFx.stamp.you,.objFx.stamp.mid{left:50%;transform:translate(-50%,-50%) rotate(-7deg)}
+.objFx.stamp.them{left:50%;transform:translate(-50%,-50%) rotate(7deg)}
+.objFx.stamp b{background:none;border:solid transparent;border-width:clamp(13px,3.8vw,18px);border-image:url(img/stamp.webp) 30% fill stretch;border-radius:0;padding:2px 10px;
+ color:#d23b2e;-webkit-text-stroke:0;font-size:clamp(30px,9vw,44px);letter-spacing:1px;filter:drop-shadow(0 5px 0 rgba(4,6,11,.5))}
+.objFx.stamp b span{display:block;text-shadow:0 2px 0 rgba(120,20,10,.25)}
+.htag.red{color:#ffd9d3;background:#a8261c;border-color:#ff8c7a}
+
+/* ----- Coin Flip ----- */
+.coinSpot{position:absolute;left:50%;top:71%;transform:translate(-50%,-50%);z-index:3;perspective:900px;touch-action:none;display:flex;flex-direction:column;align-items:center}
+.coin3d{position:relative;width:clamp(112px,33vw,150px);aspect-ratio:1;transform-style:preserve-3d;will-change:transform}
+.coin3d .cf{position:absolute;inset:0;width:100%;height:100%;backface-visibility:hidden;-webkit-backface-visibility:hidden;-webkit-user-drag:none;user-select:none}
+.coin3d .cf.t{transform:rotateX(180deg)}
+.coin3d.ready{animation:coinBob 1.3s ease-in-out infinite}
+.coin3d.land{animation:coinLand .35s cubic-bezier(.3,1.6,.5,1)}
+.coin3d.nudge{animation:coinNudge .4s ease-in-out}
+@keyframes coinBob{50%{translate:0 -10px}}
+@keyframes coinLand{0%{scale:1.12 .86}100%{scale:1}}
+@keyframes coinNudge{30%{translate:0 -14px}60%{translate:0 2px}}
+.coinSpot::after{content:"";width:64%;height:12px;margin-top:6px;border-radius:50%;background:rgba(4,6,11,.4);filter:blur(3px)}
+.coinSpot .htag{position:static;transform:none;margin-top:8px}
+.pickRow.two{grid-template-columns:repeat(2,minmax(0,1fr));max-width:320px}
+.hand.coinh{font-size:0}.hand.them.coinh{transform:none}
+.hand.coinh .coinimg{display:block;width:clamp(86px,26vw,116px);height:auto;filter:drop-shadow(0 6px 0 rgba(4,6,11,.45))}
+.hand.flip .coinimg{animation:flipIn .45s cubic-bezier(.3,1.4,.5,1)}
+.hand.coinh.poofed{transform:scale(.55)!important}
+.hand.them.coinh.win{animation:win .6s ease-in-out infinite alternate}
+.objFx.stamp{top:68%}
+.coinSpot{top:75%}

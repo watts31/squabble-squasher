@@ -33,7 +33,7 @@ const STAKES = [
  ['veto','Winner gets a veto','Loser offers 3 options, winner chooses or vetoes.'],
  ['custom','Custom terms','Write your own stakes.']];
 const GAMES = [['rps','Rock Paper Scissors','Best of 3, dramatic reveal',1],['qd','Objection!','Wait for the judge, then object. Fastest wins',1],['bar','Bullseye','Throw a dart. Closest to the bullseye wins',1],
- ['tap','Tap Frenzy','Most taps in 10 seconds',1],['mem','Recall','Repeat the evidence pattern. Longest wins',1],['egg','Rotten Egg','Pick an egg. Most points wins, rotten scores 0',1],['card','High Card','Draw a card. Highest wins',1]];
+ ['tap','Tap Frenzy','Most taps in 10 seconds',1],['mem','Recall','Repeat the evidence pattern. Longest wins',1],['egg','Rotten Egg','Pick an egg. Most points wins, rotten scores 0',1],['card','High Card','Draw a card. Highest wins',1],['coin','Coin Flip','Call it, then flick the coin. Call it right to win',1]];
 const RETIRED = ['egg', 'tap'];   // hidden for now; kept so old cases still open
 const LIVE_GAMES = GAMES.filter(g => !RETIRED.includes(g[0]));
 const defGame = () => { const g = LS.get('ss_defgame', 'rps'); return RETIRED.includes(g) ? 'rps' : g; };
@@ -43,13 +43,19 @@ const HOW = {rps:'Pick rock, paper or scissors from the tray. Rock beats scissor
  tap:'Tap Start, then tap the button as many times as you can in 10 seconds.',
  mem:'Tap anywhere to start. Watch the evidence light up, then tap it back in the same order. It grows by one each time.',
  egg:'Pick one egg. Some are worth more points. One might be rotten!',
- card:'Tap anywhere to draw a card. Highest card wins. Aces are high.'};
-const GAME_ART = {card:'img/card-back.webp', qd:'img/hand-point.webp', rps:'img/hand-fist.webp', bar:'img/target.webp', mem:'img/icon-recall.webp'};
+ card:'Tap anywhere to draw a card. Highest card wins. Aces are high.',
+ coin:'Call heads or tails, then swipe up on the coin with your thumb to flip it. Call it right to win the round. Both right or both wrong? Flip again.'};
+const GAME_ART = {coin:'img/coin-heads.webp', card:'img/card-back.webp', qd:'img/hand-point.webp', rps:'img/hand-fist.webp', bar:'img/target.webp', mem:'img/icon-recall.webp'};
 const gIcon = k => GAME_ART[k] ? `<img class="gico" src="${GAME_ART[k]}" alt="">` : `<span class="gico e">${GAME_ICON[k] || '🎲'}</span>`;
-const GAME_ICON = {rps:'✊', qd:'👉', bar:'🎯', tap:'👆', mem:'📜', egg:'🥚', card:'🃏'};
-const HIGH_WINS = {tap:1, mem:1, egg:1, card:1};
+const GAME_ICON = {coin:'🪙', rps:'✊', qd:'👉', bar:'🎯', tap:'👆', mem:'📜', egg:'🥚', card:'🃏'};
+const HIGH_WINS = {tap:1, mem:1, egg:1, card:1, coin:1};
+// Coin Flip moves: called it (1/0) ×100 + call (1 heads, 2 tails) ×10 + how it landed (1/2)
+const COINF = ['', 'Heads', 'Tails'];
+const coinCall = v => Math.floor(v / 10) % 10, coinFace = v => v % 10, coinHit = v => v >= 100;
+const rv = (g, v) => g === 'coin' ? Math.floor(v / 100) : v;   // what a round is judged on
+const coinEl = f => `<img class="coinimg" src="img/coin-${f === 2 ? 'tails' : 'heads'}.webp" alt="${COINF[f] || 'Coin'}">`;
 const CARD = v => (['','','2','3','4','5','6','7','8','9','10','J','Q','K','A'][v] || v) + (v % 2 ? (Math.floor(v / 2) % 2 ? '♥' : '♦') : (Math.floor(v / 2) % 2 ? '♠' : '♣'));
-const PANEL = {rps:'pickRowWrap', qd:'qdPanel', bar:'barPanel', tap:'tapPanel', mem:'memPanel', egg:'eggPanel', card:'cardPanel'};
+const PANEL = {rps:'pickRowWrap', qd:'qdPanel', bar:'barPanel', tap:'tapPanel', mem:'memPanel', egg:'eggPanel', card:'cardPanel', coin:'coinPanel'};
 function showPanel(g) { for (const k in PANEL) $(PANEL[k]).hidden = k !== g; }
 const has = (r, p) => r.picks[p] != null;
 const FOUL = 9999;
@@ -63,10 +69,10 @@ function dartPos(v, seed) {
  return {dist, ang, fx: BULL.x + Math.cos(ang) * (dist / 50) * BULL.r, fy: BULL.y + Math.sin(ang) * (dist / 50) * BULL.r};
 }
 function fmtMove(g, v) { if (g === 'qd') return v >= FOUL ? 'Overruled' : (v / 1000).toFixed(3) + 's'; if (g === 'bar') return (Math.floor(v * 10 + 1e-6) / 10).toFixed(1) + ' off';
- if (g === 'tap') return v + ' taps'; if (g === 'mem') return v + ' piece' + (v === 1 ? '' : 's'); if (g === 'egg') return v === 0 ? 'Rotten!' : v + ' pts'; if (g === 'card') return CARD(v); return v; }
+ if (g === 'tap') return v + ' taps'; if (g === 'mem') return v + ' piece' + (v === 1 ? '' : 's'); if (g === 'egg') return v === 0 ? 'Rotten!' : v + ' pts'; if (g === 'card') return CARD(v); if (g === 'coin') return `${COINF[coinFace(v)]} ${coinHit(v) ? '✓' : '✗'}`; return v; }
 const better = (g, a, b) => HIGH_WINS[g] ? a > b : a < b;
-function roundWinner(d, r) { const [a, b] = d.players, va = r.picks[a], vb = r.picks[b];
- if (va == null || vb == null || va === vb) return null;
+function roundWinner(d, r) { const [a, b] = d.players, g = d.game || 'rps'; let va = r.picks[a], vb = r.picks[b];
+ if (va == null || vb == null) return null; va = rv(g, va); vb = rv(g, vb); if (va === vb) return null;
  if ((d.game || 'rps') === 'rps') return BEATS[va] === vb ? a : b;
  return better(d.game, va, vb) ? a : b; }
 const CLAUSE = {winner_picks:'The Winner shall have the sole and final say in this matter.',loser_picks:'The Loser shall make the decision. The Winner is hereby relieved of all deciding duties.',loser_does:'The Loser shall perform the task in question, promptly and without grumbling.',veto:'The Loser shall propose three (3) options. The Winner may choose one, or veto all, once.'};
@@ -234,6 +240,7 @@ function botMove(g, n) {
  if (g === 'mem') return 3 + Math.floor(Math.random() * 6);
  if (g === 'egg') return Math.random() < 1 / 6 ? 0 : 1 + Math.floor(Math.random() * 10);
  if (g === 'card') return 2 + Math.floor(Math.random() * 13);
+ if (g === 'coin') { const c = 1 + Math.floor(Math.random() * 2), f = 1 + Math.floor(Math.random() * 2); return (c === f ? 100 : 0) + c * 10 + f; }
  if (g === 'qd') return Math.random() < .1 ? FOUL : 230 + Math.round(Math.random() * 220);
  if (g === 'bar') return dartVal(3 + Math.random() * (24 + n * 3), Math.random() * Math.PI * 2);
  return ['rock','paper','scissors'][Math.floor(Math.random()*3)];
@@ -855,7 +862,7 @@ function renderGroupDraft() {
  $('q').value = t.q; $('custom').value = t.custom;
  const ST = [['loser_does','Last place does it','Chores and errands: lowest score handles it.'],['loser_picks','Last place picks','Nobody wants to decide? Last place has to.'],['winner_picks','Winner picks','Top score gets the final say.'],['custom','Custom terms','Write your own stakes for last place.']];
  $('stakes').innerHTML = ST.map(([k, n, x]) => `<button class="opt${t.stake === k ? ' on' : ''}" data-k="${k}"><i class="dot"></i><div><b>${n}</b><span>${x}</span></div></button>`).join('');
- $('games').innerHTML = LIVE_GAMES.filter(g => g[0] !== 'rps').map(([k, n, x]) => `<button class="opt gopt${t.game === k ? ' on' : ''}" data-k="${k}"><i class="gtile">${gIcon(k)}</i><div><b>${n}</b><span>${x}</span></div></button>`).join('');
+ $('games').innerHTML = LIVE_GAMES.filter(g => g[0] !== 'rps' && g[0] !== 'coin').map(([k, n, x]) => `<button class="opt gopt${t.game === k ? ' on' : ''}" data-k="${k}"><i class="gtile">${gIcon(k)}</i><div><b>${n}</b><span>${x}</span></div></button>`).join('');
  $('customWrap').style.display = t.stake === 'custom' ? 'block' : 'none';
  $('toContract').textContent = 'Write up the group case';
 }
@@ -1284,7 +1291,7 @@ function finish(d) {
 /* ---------- match ---------- */
 const pips = n => [0, 1].map(i => `<i class="pip${i < n ? ' on' : ''}"></i>`).join('');
 function resetHands(g = 'rps') {
- ['hYou','hThem'].forEach(i => { $(i).className = 'hand ' + (i === 'hYou' ? 'you' : 'them') + (g === 'rps' || g === 'mem' || g === 'qd' || g === 'card' ? ' art' : '') + (g === 'qd' ? ' point' : '') + (g === 'card' ? ' cardh' : ''); if (g === 'rps') $(i).innerHTML = art('fist'); else if (g === 'card') $(i).innerHTML = cardEl(null); else if (g === 'qd') $(i).innerHTML = art('point'); else if (g === 'mem') $(i).innerHTML = '<img class="pileimg" src="img/stack-1.webp" alt="">'; else $(i).textContent = GAME_ICON[g] || '✊'; });
+ ['hYou','hThem'].forEach(i => { $(i).className = 'hand ' + (i === 'hYou' ? 'you' : 'them') + (g === 'rps' || g === 'mem' || g === 'qd' || g === 'card' ? ' art' : '') + (g === 'qd' ? ' point' : '') + (g === 'card' ? ' cardh' : '') + (g === 'coin' ? ' art coinh' : ''); if (g === 'coin') $(i).innerHTML = coinEl(1); else if (g === 'rps') $(i).innerHTML = art('fist'); else if (g === 'card') $(i).innerHTML = cardEl(null); else if (g === 'qd') $(i).innerHTML = art('point'); else if (g === 'mem') $(i).innerHTML = '<img class="pileimg" src="img/stack-1.webp" alt="">'; else $(i).textContent = GAME_ICON[g] || '✊'; });
  const gv = $('gavelFx'); gv.className = 'gavelFx'; $('impact').className = 'impact'; $('call').innerHTML = '';
  document.querySelectorAll('#arena .htag').forEach(t => t.remove());
 }
@@ -1326,20 +1333,20 @@ function showHow(g, key, rule) {
 }
 $('howGo').onclick = () => { LS.set($('howPop').dataset.key, true); $('howPop').hidden = true; $('scene').classList.remove('howing'); SFX.tick(); };
 // the hint line at the bottom of the courtroom follows the hidden game buttons
-const HINT = {'Aim': 'Tap anywhere to aim', 'THROW!': 'Tap anywhere to throw!', 'Start': 'Tap anywhere to start', 'Draw a card': 'Tap anywhere to draw'};
+const HINT = {'Aim': 'Tap anywhere to aim', 'THROW!': 'Tap anywhere to throw!', 'Start': 'Tap anywhere to start', 'Draw a card': 'Tap anywhere to draw', 'Call it': 'Heads or tails? Make your call', 'Swipe up to flip': 'Swipe up on the coin to flip it!'};
 function syncHint() {
  const g = activeGame(), el = $('hint'); let t = '';
- if (g === 'bar') t = $('barBtn').textContent; else if (g === 'mem') t = $('memBtn').textContent; else if (g === 'card') t = $('cardLbl').textContent;
+ if (g === 'bar') t = $('barBtn').textContent; else if (g === 'mem') t = $('memBtn').textContent; else if (g === 'card') t = $('cardLbl').textContent; else if (g === 'coin') t = $('coinLbl').textContent;
  t = HINT[t] || t.replace(/^Watch… \((\d+)\)$/, 'Watch closely…').replace(/^Your turn \((\d+)\)$/, 'Your turn: tap the evidence ($1)');
- el.textContent = t; el.classList.toggle('go', /^Tap anywhere|Your turn/.test(t));
+ el.textContent = t; el.classList.toggle('go', /^Tap anywhere|Your turn|Swipe up/.test(t));
 }
-['barBtn', 'memBtn', 'cardLbl', 'qdPanel', 'barPanel', 'memPanel', 'cardPanel'].forEach(id => new MutationObserver(syncHint).observe($(id), {childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'disabled']}));
+['barBtn', 'memBtn', 'cardLbl', 'coinLbl', 'qdPanel', 'barPanel', 'memPanel', 'cardPanel', 'coinPanel'].forEach(id => new MutationObserver(syncHint).observe($(id), {childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'disabled']}));
 /* Objection!: the judge's cue, and the comic burst */
 function judgeCue() { $('call').innerHTML = '<span class="cue go">ANY<br>OBJECTIONS?</span>'; const j = document.querySelector('#scene .jimg, #scene .judge'); if (j) { j.classList.remove('bang'); void j.offsetWidth; j.classList.add('bang'); } }
 function objPop(text, side, stamp) {
  const sc = $('scene'); sc.querySelectorAll('.objFx').forEach(x => x.remove());
  const el = document.createElement('div'); el.className = 'objFx ' + side + (stamp ? ' stamp' : '');
- el.innerHTML = stamp ? `<b>${text}</b>` : `<img src="img/burst.webp" alt=""><b>${text}</b>`;
+ el.innerHTML = stamp ? `<b><span>${text}</span></b>` : `<img src="img/burst.webp" alt=""><b>${text}</b>`;
  sc.appendChild(el); setTimeout(() => el.remove(), stamp ? 1900 : 1500);
 }
 const lockPicks = v => { document.querySelectorAll('.pick').forEach(b => b.disabled = v); if (v) $('barBtn').disabled = true; $('scene').classList.toggle('trayOff', v); };
@@ -1372,8 +1379,8 @@ async function renderMatch() {
  if (d.phase !== 'match') return openSquabble(cur);
  const g = d.game || 'rps';
  resetHands(g);
- showPanel(g); $('arena').hidden = g === 'bar' || g === 'card'; $('lineup').hidden = true; showBoard(g === 'bar'); clearDarts(); requestAnimationFrame(fitStage);
- $('scene').classList.toggle('hasTray', g === 'rps' || g === 'mem');
+ showPanel(g); $('arena').hidden = g === 'bar' || g === 'card' || g === 'coin'; $('lineup').hidden = true; showBoard(g === 'bar'); clearDarts(); requestAnimationFrame(fitStage);
+ $('scene').classList.toggle('hasTray', g === 'rps' || g === 'mem' || g === 'coin');
  stopMinigames();
  const r = d.rounds[d.rounds.length - 1];
  $('roundLbl').textContent = (d.mode === 'appeal' ? 'Appeal · ' : '') + `Round ${done.length + 1} of 3`;
@@ -1382,8 +1389,9 @@ async function renderMatch() {
   if (g === 'rps') $('hYou').innerHTML = art(v);
   if (g === 'bar') placeDart(v, 'red', '');
   $('pickMsg').textContent = g === 'rps' ? 'Your pick is in ✓' : 'Your turn is in ✓';
-  waitingOn([o], g === 'rps' ? `You picked ${v}. Hang tight!` : `You got ${fmtMove(g, v)}. Hang tight!`);
+  waitingOn([o], g === 'rps' ? `You picked ${v}. Hang tight!` : g === 'coin' ? `You called ${COINF[coinCall(v)]}, it landed ${COINF[coinFace(v)]}. Hang tight!` : `You got ${fmtMove(g, v)}. Hang tight!`);
   lockPicks(true); setPanel(g, 'done', fmtMove(g, v)); if (g === 'card') showDrawn(v);
+  if (g === 'coin') showCoin(v);
  } else {
   $('pickMsg').textContent = YOUR_TURN[g] || 'Your turn';
   lockPicks(false); setPanel(g, 'idle');
@@ -1413,20 +1421,25 @@ async function playRound(r, d) {
 }
 async function playScoreRound(r, d, g) {
  const o = other(me.id), mine = r.picks[me.id], theirs = r.picks[o];
- resetHands(g); $('cardPanel').hidden = true; $('arena').hidden = false; $('hint').textContent = '';
+ resetHands(g); $('cardPanel').hidden = true; $('coinPanel').hidden = true; $('coinCall').hidden = true; $('arena').hidden = false; $('hint').textContent = '';
  const hy = $('hYou'), ht = $('hThem');
  if (g === 'qd') { for (let i = 0; i < 20 && $('scene').querySelector('.objFx'); i++) await wait(100); $('call').innerHTML = ''; }   // let your own objection finish
- say(g === 'qd' ? 'Order!' : g === 'card' ? 'Cards on the table…' : 'And the shots are…'); SFX.tick(); await wait(700); SFX.tick();
+ say(g === 'qd' ? 'Order!' : g === 'card' ? 'Cards on the table…' : g === 'coin' ? 'Show your coins…' : 'And the shots are…'); SFX.tick(); await wait(700); SFX.tick();
  if (g === 'card') { $('call').innerHTML = '';
   hy.innerHTML = cardEl(mine); hy.classList.add('flip'); SFX.paper(); handTag(hy, 'You'); await wait(650);
   ht.innerHTML = cardEl(theirs); ht.classList.add('flip'); SFX.paper(); handTag(ht, nm(o)); await wait(1000); }
+ if (g === 'coin') { $('call').innerHTML = '';
+  for (const [h, v, who] of [[hy, mine, 'You'], [ht, theirs, nm(o)]]) { h.innerHTML = coinEl(coinFace(v)); h.classList.add('flip'); SFX.knock(); handTag(h, `${who} called ${COINF[coinCall(v)]} ${coinHit(v) ? '✓' : '✗'}`, coinHit(v) ? 'gold' : ''); await wait(750); }
+  await wait(500); }
  if (g === 'qd') { const w0 = roundWinner(d, r);
-  if (w0) { const side = w0 === me.id ? 'you' : 'them'; $('call').innerHTML = ''; (side === 'you' ? hy : ht).classList.add('jab'); objPop('OBJECTION!', side); SFX.knock(); await wait(1100); }
+  if (w0) { const side = w0 === me.id ? 'you' : 'them', lv = w0 === me.id ? theirs : mine; $('call').innerHTML = '';
+   if (lv >= FOUL) { objPop('OVERRULED!', side === 'you' ? 'them' : 'you', true); SFX.boing(); await wait(1500); }   // whoever jumped the gun gets stamped at the reveal
+   (side === 'you' ? hy : ht).classList.add('jab'); objPop('OBJECTION!', side); SFX.knock(); await wait(1100); }
   else if (mine >= FOUL && theirs >= FOUL) { $('call').innerHTML = ''; objPop('OVERRULED!', 'mid', true); SFX.boing(); await wait(1100); } }
  if (g === 'qd') { $('call').innerHTML = ''; handTag(hy, `You ${fmtMove(g, mine)}`, 'gold'); SFX.tick(); await wait(450); handTag(ht, `${nm(o)} ${fmtMove(g, theirs)}`, 'gold'); SFX.tick(); await wait(1000); }
- else if (g !== 'card') { $('call').innerHTML = `<span class="duel">${fmtMove(g, mine)}<small>vs</small>${fmtMove(g, theirs)}</span>`; SFX.whoosh(); await wait(1100); $('call').innerHTML = ''; }
+ else if (g !== 'card' && g !== 'coin') { $('call').innerHTML = `<span class="duel">${fmtMove(g, mine)}<small>vs</small>${fmtMove(g, theirs)}</span>`; SFX.whoosh(); await wait(1100); $('call').innerHTML = ''; }
  const w = roundWinner(d, r);
- if (!w) { say('Tie!'); SFX.boing(); $('pickMsg').textContent = `Dead even at ${fmtMove(g, mine)}. Tie!`; await wait(900); return; }
+ if (!w) { say(g === 'coin' ? 'Flip again!' : 'Tie!'); SFX.boing(); $('pickMsg').textContent = g === 'coin' ? (coinHit(mine) ? 'You both called it. Flip again!' : 'You both missed. Flip again!') : `Dead even at ${fmtMove(g, mine)}. Tie!`; await wait(900); return; }
  const iWin = w === me.id;
  const [wH, lH, side] = iWin ? [hy, ht, 'right'] : [ht, hy, 'left'];
  await gavelSwing(side, lH);
@@ -1476,9 +1489,10 @@ document.querySelector('.pickRow').onclick = e => {
 
 /* ----- Quick Draw ----- */
 let qd = {state: 'idle', timer: null, t0: 0}, bar = {state: 'idle', raf: 0, pos: 0, t0: 0, period: 1400};
-let tap = {state: 'idle', n: 0, timer: null, end: 0}, mem = {state: 'idle', seq: [], i: 0, best: 0, timers: []}, egg = {state: 'idle'}, card = {state: 'idle'};
-function gameBusy() { return qd.state === 'wait' || qd.state === 'go' || bar.state === 'moving' || ['count','go'].includes(tap.state) || ['show','input'].includes(mem.state) || egg.state === 'reveal' || card.state === 'reveal'; }
-function stopMinigames() { clearTimeout(qd.timer); qdScene(''); cancelAnimationFrame(bar.raf); clearInterval(tap.timer); mem.timers.forEach(clearTimeout); mem.timers = []; }
+let tap = {state: 'idle', n: 0, timer: null, end: 0}, mem = {state: 'idle', seq: [], i: 0, best: 0, timers: []}, egg = {state: 'idle'}, card = {state: 'idle'}, coin = {state: 'idle', call: 0, y0: null};
+function gameBusy() { return qd.state === 'wait' || qd.state === 'go' || bar.state === 'moving' || ['count','go'].includes(tap.state) || ['show','input'].includes(mem.state) || egg.state === 'reveal' || card.state === 'reveal' || coin.state === 'called' || coin.state === 'flipping'; }
+function stopMinigames() { clearTimeout(qd.timer); qdScene(''); cancelAnimationFrame(bar.raf); clearInterval(tap.timer); mem.timers.forEach(clearTimeout); mem.timers = [];
+ if (coin.state === 'called' || coin.state === 'flipping') { $('coin3d').getAnimations().forEach(a => a.cancel()); coin.state = 'idle'; coin.y0 = null; } }
 function setPanel(g, state, text) {
  if (g === 'qd') { qd.state = state; const b = $('qdBtn'); b.className = 'qdBtn' + (state === 'done' ? ' done' : ''); b.disabled = state === 'done' || animating;
   b.textContent = state === 'done' ? `Your time: ${text}` : 'Tap to begin';
@@ -1493,7 +1507,42 @@ function setPanel(g, state, text) {
   if (state === 'done') { const b = box.children[0]; b.classList.add('pick'); b.innerHTML = `🥚<b>${esc(text)}</b>`; } }
  if (g === 'card') { card.state = state; const f = $('cardFace'); f.className = 'cardFace'; f.textContent = ''; $('cardBtn').disabled = state === 'done' || animating; $('cardLbl').textContent = state === 'done' ? `You drew ${text}` : 'Draw a card';
   if (state === 'done') { f.className = 'cardFace up'; f.textContent = text; } }
+ if (g === 'coin') { coin.state = state; coin.y0 = null; const c = $('coin3d'); c.getAnimations().forEach(a => a.cancel()); c.style.transform = ''; c.className = 'coin3d';
+  $('coinTag').hidden = true; $('coinCall').hidden = state !== 'idle';
+  $('scene').classList.toggle('hasTray', state === 'idle');
+  $('coinLbl').textContent = state === 'done' ? `You: ${text}` : 'Call it'; }
 }
+function showCoin(v) { const c = $('coin3d'); c.style.transform = coinFace(v) === 2 ? 'rotateX(180deg)' : ''; const t = $('coinTag'); t.hidden = false; t.className = 'htag' + (coinHit(v) ? ' gold' : ''); t.textContent = `You called ${COINF[coinCall(v)]} ${coinHit(v) ? '✓' : '✗'}`; }
+/* ----- Coin Flip: call it, then swipe up on the coin ----- */
+$('coinCall').onclick = e => {
+ const b = e.target.closest('.cpick'); if (!b || b.disabled || animating || coin.state !== 'idle') return;
+ coin.call = +b.dataset.c; coin.state = 'called'; $('coinCall').hidden = true; $('scene').classList.remove('hasTray'); SFX.tick();
+ const t = $('coinTag'); t.hidden = false; t.className = 'htag'; t.textContent = `You called ${COINF[coin.call]}`;
+ $('coin3d').classList.add('ready'); $('coinLbl').textContent = 'Swipe up to flip';
+};
+function flipCoin(power) {
+ if (coin.state !== 'called') return; coin.state = 'flipping';
+ const c = $('coin3d'), face = Math.random() < .5 ? 1 : 2, turns = 4 + Math.round(power * 3) + Math.floor(Math.random() * 2);
+ const end = turns * 360 + (face === 2 ? 180 : 0), rise = Math.round($('scene').clientHeight * (.34 + power * .1));
+ c.className = 'coin3d'; $('coinTag').hidden = true; $('coinLbl').textContent = 'Flipping…'; SFX.whoosh();
+ const a = c.animate([
+  {transform: 'translateY(0) rotateX(0deg) scale(1)', easing: 'cubic-bezier(.15,.7,.35,1)'},
+  {transform: `translateY(-${rise}px) rotateX(${end / 2}deg) scale(1.3)`, offset: .5, easing: 'cubic-bezier(.6,0,.85,.35)'},
+  {transform: `translateY(0) rotateX(${end}deg) scale(1)`}], {duration: 1500, fill: 'forwards'});
+ a.onfinish = () => {
+  a.cancel(); c.style.transform = face === 2 ? 'rotateX(180deg)' : ''; c.classList.add('land'); SFX.knock();
+  const v = (coin.call === face ? 100 : 0) + coin.call * 10 + face;
+  showCoin(v); $('coinLbl').textContent = `${COINF[face]}!`;
+  say(coin.call === face ? `${COINF[face]}!` : `${COINF[face]}…`);
+  setTimeout(() => { $('call').innerHTML = ''; coin.state = 'done'; submitMove(v); }, 1100);
+ };
+}
+addEventListener('pointerup', e => {
+ if (coin.y0 == null) return; const dy = e.clientY - coin.y0, dt = Math.max(1, performance.now() - coin.t0); coin.y0 = null;
+ if (dy < -35) flipCoin(Math.min(1, (-dy / dt) / 2.2));
+ else { const c = $('coin3d'); c.classList.remove('nudge'); void c.offsetWidth; c.classList.add('nudge'); }   // a tap or a sideways drag: nudge, and the hint says swipe up
+});
+addEventListener('pointercancel', () => { coin.y0 = null; });
 
 /* ----- Tap Frenzy ----- */
 $('tapBtn').addEventListener('pointerdown', e => {
@@ -1557,16 +1606,19 @@ $('scene').addEventListener('pointerdown', e => {
  else if (g === 'bar') { if ($('barBtn').disabled) return; e.preventDefault(); $('barBtn').dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, cancelable: true})); }
  else if (g === 'mem') { if ($('memBtn').disabled || mem.state !== 'idle') return; e.preventDefault(); $('memBtn').onclick(); }
  else if (g === 'card') { if ($('cardBtn').disabled) return; e.preventDefault(); $('cardBtn').dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, cancelable: true})); }
+ else if (g === 'coin') { if (coin.state !== 'called') return; e.preventDefault(); coin.y0 = e.clientY; coin.t0 = performance.now(); }
 });
 $('qdBtn').addEventListener('pointerdown', e => { e.preventDefault(); qdTap(); });
 function qdTap() {
  const b = $('qdBtn'); if (b.disabled || animating) return;
  if (qd.state === 'idle') {
-  qd.state = 'wait'; b.className = 'qdBtn wait'; b.textContent = 'Wait for the judge…'; SFX.tick(); qdScene('wait');
+  qd.state = 'wait'; qd.since = performance.now(); b.className = 'qdBtn wait'; b.textContent = 'Wait for the judge…'; SFX.tick(); qdScene('wait');
   $('call').innerHTML = '<span class="cue small">Wait for it…<small>Don’t object yet!</small></span>';
   qd.timer = setTimeout(() => { qd.state = 'go'; qd.t0 = performance.now(); b.className = 'qdBtn go'; b.textContent = 'OBJECTION!'; SFX.knock(); qdScene('go'); judgeCue(); }, 1500 + Math.random() * 2500);
  } else if (qd.state === 'wait') {
-  clearTimeout(qd.timer); qd.state = 'done'; b.className = 'qdBtn done'; b.textContent = 'Too early. Overruled!'; b.disabled = true; SFX.boing(); qdScene(''); $('call').innerHTML = ''; objPop('OVERRULED!', 'you', true); submitMove(FOUL);
+  if (performance.now() - (qd.since || 0) < 500) return;   // a double-tap on "begin" shouldn't count as jumping the gun
+  clearTimeout(qd.timer); qd.state = 'done'; b.className = 'qdBtn done'; b.textContent = 'Too early!'; b.disabled = true; SFX.boing(); qdScene(''); $('call').innerHTML = '';
+  document.querySelectorAll('#arena .htag').forEach(t => t.remove()); handTag($('hYou'), 'Too early!', 'red'); submitMove(FOUL);
  } else if (qd.state === 'go') {
   const ms = Math.max(1, Math.round(performance.now() - qd.t0)); qd.state = 'done'; b.className = 'qdBtn done'; b.textContent = `Objected in ${fmtMove('qd', ms)}`; b.disabled = true; SFX.bonk(); qdScene(''); $('call').innerHTML = ''; objPop('OBJECTION!', 'you'); $('hYou').classList.add('jab'); submitMove(ms);
  }
@@ -1657,7 +1709,7 @@ async function playStackRound(r, d) {
 }
 /* effect images are loaded and decoded up front, so the poof never shows up late */
 const FX_IMG = {};
-['img/puff.webp', 'img/gavel.webp', 'img/burst.webp', 'img/card-back.webp', 'img/card-face.webp', 'img/suit-heart.webp', 'img/suit-diamond.webp', 'img/suit-spade.webp', 'img/suit-club.webp', 'img/ev-scales.webp', 'img/dart-red.webp', 'img/dart-blue.webp',
+['img/puff.webp', 'img/gavel.webp', 'img/burst.webp', 'img/card-back.webp', 'img/card-face.webp', 'img/coin-heads.webp', 'img/coin-tails.webp', 'img/stamp.webp', 'img/suit-heart.webp', 'img/suit-diamond.webp', 'img/suit-spade.webp', 'img/suit-club.webp', 'img/ev-scales.webp', 'img/dart-red.webp', 'img/dart-blue.webp',
  ...Array.from({length: 12}, (_, i) => `img/stack-${i + 1}.webp`), 'img/hand-fist.webp', 'img/hand-paper.webp', 'img/hand-scissors.webp', 'img/hand-point.webp'].forEach(src => {
  const im = new Image(); im.src = src; im.decode?.().catch(() => {}); FX_IMG[src] = im; });
 function puffAt(x, y) {
